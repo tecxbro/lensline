@@ -10,6 +10,7 @@ struct ScriptScreen: View {
     @AppStorage("useIsland") private var useIsland = false
     @AppStorage("preferPhoneMic") private var preferPhone = false
     @AppStorage("cameraLinkEnabled") private var cameraStream = false
+    @AppStorage("recordHere") private var recordHere = false
     @State private var showSetup = false
     @State private var showAudio = false
     @StateObject private var take = Take()
@@ -56,17 +57,18 @@ struct ScriptScreen: View {
                 if !editing {
                     HStack {
                         Menu {
-                            Button("Microphone") { cameraStream = false }
+                            Button("Microphone") { recordHere = false; cameraStream = false; take.clearMessage() }
+                            Button("Record in Lensline") { recordHere = true; cameraStream = false; take.clearMessage() }
                             Button("Blackmagic link…") { showSetup = true }
                         } label: {
-                            Label(cameraStream ? "Blackmagic link" : "Microphone",
-                                  systemImage: cameraStream ? "link" : "mic")
+                            Label(recordHere ? "Record in Lensline" : cameraStream ? "Blackmagic link" : "Microphone",
+                                  systemImage: recordHere ? "video" : cameraStream ? "link" : "mic")
                             Image(systemName: "chevron.up.chevron.down").font(.caption)
                         }
                         Spacer()
                         if cameraStream {
                             Button("Setup") { showSetup = true }
-                        } else {
+                        } else if !recordHere {
                             Picker("Display", selection: $useIsland) {
                                 Text("Picture in Picture").tag(false)
                                 Text("Dynamic Island").tag(true)
@@ -75,7 +77,10 @@ struct ScriptScreen: View {
                         }
                     }
                     .tint(accent).frame(minHeight: 44)
-                    if cameraStream {
+                    if recordHere {
+                        Text("Records a portrait video with the front camera. Stay in Lensline and tap Stop to save in Files.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    } else if cameraStream {
                         Text("Experimental · Starts a local stream when you open Blackmagic.")
                             .font(.footnote).foregroundStyle(.secondary)
                     } else {
@@ -104,7 +109,16 @@ struct ScriptScreen: View {
                         Label("Lensline input · " + input, systemImage: cameraStream ? "waveform" : "mic")
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
-                    if take.phase == .island {
+                    if take.phase == .recording, let recorder = take.recorder {
+                        CameraPreview(session: recorder.session)
+                            .overlay(alignment: .topLeading) {
+                                Label("REC", systemImage: "record.circle.fill")
+                                    .font(.caption.bold()).foregroundStyle(.red)
+                                    .padding(8).background(.black.opacity(0.8), in: Capsule()).padding(8)
+                            }
+                    } else if take.phase == .saving {
+                        ProgressView()
+                    } else if take.phase == .island {
                         Text("Hold the Dynamic Island for two lines.")
                             .foregroundStyle(.secondary)
                         Button("Switch to Picture in Picture") { take.switchToPiP() }
@@ -123,32 +137,36 @@ struct ScriptScreen: View {
             if let message = take.message {
                 Text(message).font(.callout).foregroundStyle(.secondary).padding(.vertical, 8)
             }
+            if idle, let clip = take.clip, !editing {
+                ShareLink(item: clip) { Label("Share last movie", systemImage: "square.and.arrow.up") }
+                    .tint(accent).frame(minHeight: 44)
+            }
             if idle && take.resumableText == script {
                 Button("Resume from last word") {
-                    take.start(script, useIsland: useIsland, preferPhone: preferPhone, cameraStream: cameraStream, resume: true)
+                    take.start(script, useIsland: useIsland, preferPhone: preferPhone, cameraStream: cameraStream, recordHere: recordHere, resume: true)
                 }
                 .tint(accent)
                 .frame(minHeight: 44)
             }
             Button {
                 editing = false
-                if idle { take.start(script, useIsland: useIsland, preferPhone: preferPhone, cameraStream: cameraStream) } else { take.stop() }
+                if idle { take.start(script, useIsland: useIsland, preferPhone: preferPhone, cameraStream: cameraStream, recordHere: recordHere) } else { take.stop() }
             } label: {
-                Label(idle ? "Start" : "Stop",
-                      systemImage: idle ? (useIsland && !cameraStream ? "waveform" : "pip.enter") : "stop.fill")
+                Label(idle ? (recordHere ? "Record" : "Start") : take.phase == .saving ? "Saving…" : "Stop",
+                      systemImage: idle ? (recordHere ? "record.circle" : useIsland && !cameraStream ? "waveform" : "pip.enter") : "stop.fill")
                     .font(.headline)
                     .frame(maxWidth: .infinity, minHeight: 56)
                     .background(idle && empty ? Color(white: 0.18) : accent, in: Capsule())
                     .foregroundStyle(idle && empty ? Color(white: 0.72) : .black)
             }
             .buttonStyle(.plain)
-            .disabled(idle && empty)
+            .disabled((idle && empty) || take.phase == .saving)
             .padding(.vertical, 10)
         }
         .padding(.horizontal, 20)
         .background(Color(red: 0.056, green: 0.064, blue: 0.072).ignoresSafeArea())
         .preferredColorScheme(.dark)
-        .sheet(isPresented: $showSetup) { BlackmagicSetup { cameraStream = true; take.clearMessage() } }
+        .sheet(isPresented: $showSetup) { BlackmagicSetup { recordHere = false; cameraStream = true; take.clearMessage() } }
         .sheet(isPresented: $showAudio) {
             NavigationStack {
                 List {

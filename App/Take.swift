@@ -4,10 +4,12 @@ import SwiftUI
 @MainActor
 final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPictureControllerDelegate,
                   @preconcurrency AVPictureInPictureSampleBufferPlaybackDelegate {
-    enum Phase { case idle, preparing, island, floating }
+    enum Phase { case idle, preparing, island, floating, recording, saving }
     @Published private(set) var phase: Phase = .idle
     @Published private(set) var message: String?
     @Published private(set) var resumableText: String?
+    @Published private(set) var clip: URL?
+    private(set) var recorder: LocalRecorder?
     private var sourceText = ""
     @Published private(set) var inputName: String?
     @Published private(set) var events: [String] = []
@@ -52,7 +54,7 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
 
     func clearMessage() { message = nil }
 
-    func start(_ text: String, useIsland: Bool, preferPhone: Bool, cameraStream: Bool, resume: Bool = false) {
+    func start(_ text: String, useIsland: Bool, preferPhone: Bool, cameraStream: Bool, recordHere: Bool = false, resume: Bool = false) {
         guard phase == .idle else { return }
         if !resume || resumableText != text { script = ScriptFollower(text) }
         sourceText = text
@@ -69,7 +71,7 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
         lastMatch = nil
         lastResult = nil
         streamStatus = nil
-        log(cameraStream ? "Blackmagic · no mic requested" : (preferPhone ? "Requested iPhone mic" : "Automatic input"))
+        log(recordHere ? "Front camera · local movie" : cameraStream ? "Blackmagic · no mic requested" : (preferPhone ? "Requested iPhone mic" : "Automatic input"))
         speech.onStreamStatus = { [weak self] status in
             guard let self, self.streamStatus != status else { return }
             self.streamStatus = status
@@ -81,7 +83,7 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
         speech.onEvent = { [weak self] in self?.log($0) }
         speech.onNewUtterance = { [weak self] in self?.script.beginUtterance() }
         speech.onTranscript = { [weak self] transcript in
-            guard let self, !self.paused else { return }
+            guard let self, !self.paused, self.phase != .saving else { return }
             self.lastResult = ProcessInfo.processInfo.systemUptime
             let old = self.script.position
             self.script.follow(transcript)
@@ -104,9 +106,23 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
         startup = Task { [weak self] in
             guard let self else { return }
             do {
-                try await self.speech.authorize(needsMicrophone: !cameraStream)
+                try await self.speech.authorize(needsMicrophone: recordHere || !cameraStream)
                 try Task.checkCancellation()
-                if cameraStream { try self.speech.startCameraStream() }
+                if recordHere {
+                    guard await AVCaptureDevice.requestAccess(for: .video) else {
+                        throw PromptError("Allow Camera for Lensline in Settings.")
+                    }
+                    try Task.checkCancellation()
+                    let recorder = LocalRecorder(receive: try self.speech.localAudio()) { [weak self] issue in
+                        self?.stop(issue, savePlace: true)
+                    }
+                    self.recorder = recorder
+                    try await recorder.prepare()
+                    try Task.checkCancellation()
+                    self.phase = .recording
+                    recorder.begin()
+                    self.log("Local recording requested")
+                } else if cameraStream { try self.speech.startCameraStream() }
                 else { try await self.speech.start(preferPhone: preferPhone) }
                 try Task.checkCancellation()
                 self.render()
@@ -118,6 +134,7 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
                 }
                 self.frames = timer
                 RunLoop.main.add(timer, forMode: .common)
+                if recordHere { return }
                 if useIsland && !cameraStream {
                     if self.island.start(self.currentCue, dismissed: { [weak self] in
                         self?.stop("Live Activity ended.", savePlace: true)
@@ -196,6 +213,7 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
     }
 
     func stop(_ reason: String? = nil, savePlace: Bool = false) {
+        guard phase != .saving, phase != .idle else { return }
         resumableText = savePlace && script.position > 0 && !script.finished ? sourceText : nil
         island.stop()
         startup?.cancel()
@@ -209,12 +227,29 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
         pip?.contentSource = nil
         summarizeBackgroundAudio()
         background = false
-        speech.stop()
-        if phase != .idle { log("Stopped") }
+        if let recorder {
+            self.recorder = nil
+            phase = .saving
+            message = "Saving…"
+            let backgroundID = UIApplication.shared.beginBackgroundTask(withName: "Finish movie")
+            Task {
+                let url = await recorder.finish()
+                self.speech.stop()
+                if backgroundID != .invalid { UIApplication.shared.endBackgroundTask(backgroundID) }
+                self.clip = url
+                self.phase = .idle
+                let result = url == nil ? "No movie saved." : "Saved in Files → On My iPhone → Lensline."
+                self.log(result)
+                self.message = [reason, result].compactMap { $0 }.joined(separator: " ")
+            }
+        } else {
+            speech.stop()
+            log("Stopped")
+            phase = .idle
+            message = reason
+        }
         inputName = nil
         display.clear()
-        phase = .idle
-        message = reason
         paused = false
         busy = false
         openingWindow = false
@@ -229,7 +264,11 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
     }
 
     func enteredBackground() {
-        guard phase != .idle else { return }
+        guard phase != .idle, phase != .saving else { return }
+        if phase == .recording {
+            stop("Camera closed in background.", savePlace: true)
+            return
+        }
         background = true
         leftAt = ProcessInfo.processInfo.systemUptime
         advancedInBackground = false

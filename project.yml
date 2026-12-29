@@ -34,6 +34,9 @@ targets:
         CFBundleDisplayName: Lensline
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSCameraUsageDescription: Lensline uses the front camera when you choose Record in Lensline.
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
         NSMicrophoneUsageDescription: Lensline listens during a take to keep your place in the script.
         NSSpeechRecognitionUsageDescription: Lensline matches spoken English to your script on this iPhone.
         UIBackgroundModes: [audio]

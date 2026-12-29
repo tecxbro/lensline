@@ -44,6 +44,15 @@ private final class AudioHeartbeat: @unchecked Sendable {
         request?.append(buffer)
     }
 
+    func append(_ sample: CMSampleBuffer) {
+        let request = lock.withLock {
+            received = true
+            last = ProcessInfo.processInfo.systemUptime
+            return current
+        }
+        request?.appendAudioSampleBuffer(sample)
+    }
+
     var hasAudio: Bool { lock.withLock { received } }
     var lastSignal: TimeInterval? { lock.withLock { signalTime } }
 
@@ -63,6 +72,7 @@ final class SpeechInput {
     private var task: SFSpeechRecognitionTask?
     private var tapInstalled = false
     private var monitoring = false
+    private var local = false
     private var camera: CameraStream?
     private var cameraTask: Task<Void, Never>?
     private var bridge: Task<Void, Never>?
@@ -265,6 +275,19 @@ final class SpeechInput {
         heartbeat?.append(pcm)
     }
 
+    func localAudio() throws -> (CMSampleBuffer) -> Void {
+        try configure(.playAndRecord, mode: .videoRecording)
+        local = true
+        monitoring = true
+        previousSignal = nil
+        observeAudio()
+        reportRoute()
+        let pulse = AudioHeartbeat()
+        heartbeat = pulse
+        try startRecognition(pulse)
+        return { sample in pulse.append(sample) }
+    }
+
     func start(preferPhone: Bool) async throws {
         guard !monitoring else { return }
         self.preferPhone = preferPhone
@@ -393,6 +416,13 @@ final class SpeechInput {
                 if final { self.onEvent?("Speech final") }
                 guard self.generation == id, final || error != nil else { return }
                 if let error = error as NSError? { self.onEvent?("Speech error (\(error.domain) \(error.code))") }
+                if self.local {
+                    if Date().timeIntervalSince(self.lastStart) > 1 {
+                        do { try self.startRecognition(pulse); return } catch {}
+                    }
+                    self.onStreamFailure?("Speech stopped. Check your clip.")
+                    return
+                }
                 if self.camera != nil {
                     if error != nil && Date().timeIntervalSince(self.lastStart) < 2 {
                         self.cameraRetryAt = ProcessInfo.processInfo.systemUptime + 2
@@ -454,7 +484,7 @@ final class SpeechInput {
             guard input.camera == nil else { return }
             let previous = input.lastPort
             input.reportRoute()
-            guard !input.starting, !input.paused else { return }
+            guard !input.local, !input.starting, !input.paused else { return }
             if input.waiting {
                 if previous != input.lastPort, input.lastPort != nil,
                    !input.preferPhone || input.lastPort == .builtInMic {
@@ -475,11 +505,20 @@ final class SpeechInput {
         guard !recovery.blocked else { return }
         recovery.interruptionBegan()
         let event = reason.map { "iOS interruption (\($0))" } ?? "iOS deactivated audio"
+        if local {
+            onEvent?(event)
+            onStreamFailure?("Recording interrupted.")
+            return
+        }
         if paused || starting || camera != nil { onEvent?(event) } else { hold(event) }
     }
 
     func checkInput() {
         guard monitoring, !paused else { return }
+        if local {
+            if heartbeat?.stalled == true { onStreamFailure?("Camera audio stopped.") }
+            return
+        }
         if camera != nil {
             if heartbeat?.stalled == true {
                 onEvent?("Camera audio stalled")
@@ -578,6 +617,7 @@ final class SpeechInput {
         cameraTask?.cancel()
         cameraTask = nil
         camera = nil
+        local = false
         observers.forEach(NotificationCenter.default.removeObserver)
         observers.removeAll()
         endRecognition()

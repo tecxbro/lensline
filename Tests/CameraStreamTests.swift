@@ -33,7 +33,6 @@ private final class CameraFixture {
     var installed = false
     var incorrectSelection = false
     var writes: [String] = []
-    var previous = ""
 
     func send(_ path: String, _ body: Data?) async throws -> Data {
         if let body {
@@ -116,5 +115,23 @@ extension CameraStreamTests {
             #expect(!ok)
             #expect(camera.writes.last == "livestreams/0/start")
         }
+    }
+}
+
+import CoreMedia
+
+extension CameraStreamTests {
+    @Test func movieNeedsBothTracksOnTheSameTimeline() {
+        var timeline = MovieTimeline()
+        let start = CMTime(value: 30, timescale: 30)
+        #expect(timeline.accept(.zero, video: false) == false)
+        #expect(timeline.accept(.invalid, video: true) == false)
+        #expect(timeline.start == nil)
+        #expect(timeline.accept(start, video: true) == true)
+        #expect(timeline.accept(.zero, video: false) == false)
+        #expect(!timeline.hasAudio)
+        #expect(timeline.accept(CMTime(value: 48001, timescale: 48000), video: false) == true)
+        #expect(timeline.hasAudio)
+        #expect(timeline.start == start)
     }
 }
