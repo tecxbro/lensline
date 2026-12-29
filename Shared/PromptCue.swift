@@ -16,6 +16,26 @@ struct PromptCue: Codable, Hashable {
     var micInterrupted: Bool { status == "Mic unavailable" }
     var secondLine: String { micInterrupted && !preview.isEmpty ? preview : status ?? preview }
 
+    // Use both sides of the compact Island before the first spoken word.
+    // Keep short words together and let the widget fit an oversized word.
+    var compactWords: (leading: String, trailing: String) {
+        var words = (remaining + " " + preview).split(separator: " ")
+        func chunk() -> String {
+            guard let first = words.first else { return "" }
+            var result = String(first)
+            words.removeFirst()
+            while let word = words.first, result.count + 1 + word.count <= 9 {
+                result += " " + word
+                words.removeFirst()
+            }
+            return result
+        }
+        if micInterrupted { return ("", chunk()) }
+        if !lastWord.isEmpty { return (lastWord, chunk()) }
+        let first = chunk()
+        return words.isEmpty ? ("", first) : (first, chunk())
+    }
+
     // Leave room for JSON escaping and long pasted tokens within ActivityKit's 4 KB budget.
     var compactPayload: Self {
         func bounded(_ text: String) -> String {

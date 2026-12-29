@@ -21,6 +21,7 @@ struct PromptWidget: Widget {
             .foregroundStyle(.white)
         } dynamicIsland: { context in
             let cue = context.state
+            let compact = cue.compactWords
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(alignment: .leading, spacing: 4) {
@@ -39,17 +40,17 @@ struct PromptWidget: Widget {
                     .padding(.bottom, 5)
                 }
             } compactLeading: {
-                if cue.lastWord.isEmpty {
+                if compact.leading.isEmpty {
                     Image(systemName: cue.micInterrupted ? "mic.slash.fill" : "waveform")
                         .foregroundStyle(cue.micInterrupted ? Color.yellow : green)
                 } else {
-                    word(cue.lastWord, color: green)
+                    word(compact.leading, color: cue.lastWord.isEmpty ? .white : green)
                 }
             } compactTrailing: {
-                if cue.nextWord.isEmpty {
+                if compact.trailing.isEmpty {
                     Image(systemName: "checkmark").foregroundStyle(green)
                 } else {
-                    word(cue.nextWord, color: cue.micInterrupted ? .yellow : .white)
+                    word(compact.trailing, color: cue.micInterrupted ? .yellow : .white)
                 }
             } minimal: {
                 if cue.nextWord.isEmpty {

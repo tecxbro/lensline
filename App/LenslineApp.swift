@@ -8,6 +8,8 @@ struct LenslineApp: App {
 struct ScriptScreen: View {
     @AppStorage("script") private var script = ""
     @AppStorage("useIsland") private var useIsland = true
+    @AppStorage("preferPhoneMic") private var preferPhone = false
+    @State private var showAudio = false
     @StateObject private var take = Take()
     @Environment(\.scenePhase) private var scenePhase
     @FocusState private var editing: Bool
@@ -25,6 +27,12 @@ struct ScriptScreen: View {
                     .accessibilityHidden(true)
                 Text("Lensline").font(.title3.bold())
                 Spacer()
+                if !editing && !take.events.isEmpty {
+                    Button { showAudio = true } label: {
+                        Image(systemName: "waveform").frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel("Audio details")
+                }
                 if editing {
                     Button("Done") { editing = false }
                         .frame(minHeight: 44)
@@ -44,6 +52,19 @@ struct ScriptScreen: View {
             if idle {
                 editor
                 if !editing {
+                    HStack {
+                        Text("Lensline mic")
+                        Spacer()
+                        Picker("Lensline mic", selection: $preferPhone) {
+                            Text("Automatic").tag(false)
+                            Text("iPhone mic").tag(true)
+                        }
+                        .labelsHidden().tint(accent)
+                    }
+                    if preferPhone {
+                        Text("This requests the iPhone mic and may change audio routing. Check the input in Blackmagic before recording.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
                     Picker("Display", selection: $useIsland) {
                         Text("Dynamic Island").tag(true)
                         Text("Picture in Picture").tag(false)
@@ -57,6 +78,10 @@ struct ScriptScreen: View {
                         .aspectRatio(768.0 / 216.0, contentMode: .fit)
                         .clipShape(RoundedRectangle(cornerRadius: 16))
                         .accessibilityLabel("Teleprompter preview")
+                    if let input = take.inputName {
+                        Label("Lensline input · " + input, systemImage: "mic")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
                     if take.phase == .island {
                         Text("Hold the Dynamic Island for two lines.")
                             .foregroundStyle(.secondary)
@@ -76,14 +101,14 @@ struct ScriptScreen: View {
             }
             if idle && take.resumableText == script {
                 Button("Resume from last word") {
-                    take.start(script, useIsland: useIsland, resume: true)
+                    take.start(script, useIsland: useIsland, preferPhone: preferPhone, resume: true)
                 }
                 .tint(accent)
                 .frame(minHeight: 44)
             }
             Button {
                 editing = false
-                if idle { take.start(script, useIsland: useIsland) } else { take.stop() }
+                if idle { take.start(script, useIsland: useIsland, preferPhone: preferPhone) } else { take.stop() }
             } label: {
                 Label(idle ? "Start prompt" : "Stop",
                       systemImage: idle ? (useIsland ? "waveform" : "pip.enter") : "stop.fill")
@@ -99,6 +124,22 @@ struct ScriptScreen: View {
         .padding(.horizontal, 20)
         .background(Color(red: 0.056, green: 0.064, blue: 0.072).ignoresSafeArea())
         .preferredColorScheme(.dark)
+        .sheet(isPresented: $showAudio) {
+            NavigationStack {
+                List {
+                    Section {
+                        ForEach(Array(take.events.enumerated()), id: \.offset) { _, event in
+                            Text(event).font(.callout.monospacedDigit())
+                        }
+                    } footer: {
+                        Text("Times are from Start. Signal means nonzero mic samples, speech means a recognition result, and match means the script advanced. A dash means none was observed while away. Lensline can’t check the audio saved by Blackmagic.")
+                    }
+                }
+                .navigationTitle("Audio details")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { Button("Done") { showAudio = false } }
+            }
+        }
         .onChange(of: scenePhase) { phase in
             if phase == .active { take.becameActive() }
             if phase == .background { take.enteredBackground() }

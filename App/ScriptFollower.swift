@@ -120,16 +120,36 @@ struct ScriptFollower {
 /// Only retry those transient failures. A system interruption takes precedence.
 struct InputRecovery {
     private(set) var blocked = false
+    private(set) var needsActivation = false
     private(set) var deadline: TimeInterval?
     private var attempts = 0
 
     mutating func interruptionBegan() {
         blocked = true
+        needsActivation = true
         deadline = nil
     }
 
+    // An interruption can end while the user has paused the prompt. Keep
+    // activation pending until Play actually starts the session again.
+    mutating func allowResume() {
+        blocked = false
+        deadline = nil
+        attempts = 0
+    }
+
+    mutating func activated() {
+        needsActivation = false
+    }
+
+    mutating func inputReturned(at now: TimeInterval) {
+        guard !blocked, !needsActivation, deadline == nil else { return }
+        attempts = 0
+        schedule(at: now)
+    }
+
     mutating func schedule(at now: TimeInterval) {
-        guard !blocked, deadline == nil, attempts < 3 else { return }
+        guard !blocked, !needsActivation, deadline == nil, attempts < 3 else { return }
         deadline = now + [0.35, 0.8, 1.6][attempts]
     }
 

@@ -194,4 +194,45 @@ extension ScriptFollowerTests {
         #expect(gate.shouldRequest(ready: true, at: 1.5) == true)
         #expect(gate.shouldRequest(ready: true, at: 4) == false)
     }
+
+    @Test func pausedInterruptionStillNeedsActivationOnPlay() {
+        var recovery = InputRecovery()
+        recovery.interruptionBegan()
+        recovery.inputReturned(at: 1)
+        #expect(recovery.blocked)
+        #expect(recovery.deadline == nil)
+        recovery.allowResume()
+        #expect(!recovery.blocked)
+        #expect(recovery.needsActivation)
+        recovery.schedule(at: 2)
+        #expect(!recovery.retryDue(at: 5))
+        recovery.activated()
+        #expect(!recovery.needsActivation)
+    }
+
+    @Test func recoveredRouteRearmsExhaustedEngineRetries() {
+        var recovery = InputRecovery()
+        for time in [0.0, 3, 6] {
+            recovery.schedule(at: time)
+            #expect(recovery.retryDue(at: time + 2))
+        }
+        recovery.schedule(at: 10)
+        #expect(recovery.deadline == nil)
+        recovery.inputReturned(at: 15)
+        #expect(!recovery.retryDue(at: 15))
+        #expect(recovery.retryDue(at: 16))
+        #expect(!recovery.retryDue(at: 17))
+    }
+
+    @Test func compactIslandUsesBothSidesWithoutAdvancing() {
+        var script = ScriptFollower("I really like this coffee shop.")
+        #expect(script.cue().compactWords.leading == "I really")
+        #expect(script.cue().compactWords.trailing == "like this")
+        #expect(script.position == 0)
+        script.follow("I really")
+        #expect(script.cue().compactWords.leading == "really")
+        #expect(script.cue().compactWords.trailing == "like this")
+        #expect(script.cue(status: "Mic unavailable").compactWords.leading.isEmpty)
+        #expect(ScriptFollower("Hello").cue().compactWords.trailing == "Hello")
+    }
 }

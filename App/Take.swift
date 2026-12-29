@@ -9,7 +9,30 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
     @Published private(set) var message: String?
     @Published private(set) var resumableText: String?
     private var sourceText = ""
-    private var playbackOnly = false
+    @Published private(set) var inputName: String?
+    @Published private(set) var events: [String] = []
+    private var startedAt = 0.0
+    private var background = false
+    private var advancedInBackground = false
+    private var lastMatch: TimeInterval?
+    private var lastResult: TimeInterval?
+    private var leftAt = 0.0
+    private var pipSuspended = false
+
+    private func summarizeBackgroundAudio() {
+        guard background else { return }
+        func stamp(_ time: TimeInterval?) -> String {
+            guard let time, time >= leftAt else { return "–" }
+            return "+\(Int(time - startedAt))s"
+        }
+        log("Last signal \(stamp(speech.lastSignal)) · speech \(stamp(lastResult)) · match \(stamp(lastMatch))")
+    }
+
+    private func log(_ event: String) {
+        let seconds = Int(ProcessInfo.processInfo.systemUptime - startedAt)
+        if events.count >= 24 { events.removeFirst() }
+        events.append("+\(seconds)s  \(event)")
+    }
     let display = PromptDisplay()
     private let speech = SpeechInput()
     private let island = IslandSession()
@@ -26,7 +49,7 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
         IslandSession.clearOrphans()
     }
 
-    func start(_ text: String, useIsland: Bool, resume: Bool = false) {
+    func start(_ text: String, useIsland: Bool, preferPhone: Bool, resume: Bool = false) {
         guard phase == .idle else { return }
         if !resume || resumableText != text { script = ScriptFollower(text) }
         sourceText = text
@@ -34,21 +57,35 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
         guard !script.isEmpty else { message = "Enter a script with a few words."; return }
         phase = .preparing
         message = nil
+        inputName = nil
+        events = []
+        startedAt = ProcessInfo.processInfo.systemUptime
+        background = false
+        advancedInBackground = false
+        pipSuspended = false
+        lastMatch = nil
+        lastResult = nil
+        log(preferPhone ? "Requested iPhone mic" : "Automatic input")
+        speech.onRoute = { [weak self] in self?.inputName = $0 }
+        speech.onEvent = { [weak self] in self?.log($0) }
         speech.onNewUtterance = { [weak self] in self?.script.beginUtterance() }
         speech.onTranscript = { [weak self] transcript in
             guard let self, !self.paused else { return }
+            self.lastResult = ProcessInfo.processInfo.systemUptime
             let old = self.script.position
             self.script.follow(transcript)
-            if old != self.script.position { self.render() }
+            if old != self.script.position {
+                self.lastMatch = self.lastResult
+                if self.background && !self.advancedInBackground {
+                    self.advancedInBackground = true
+                    self.log("Matched speech in background")
+                }
+                self.render()
+            }
         }
         speech.onAvailability = { [weak self] available in
             guard let self, self.phase != .idle, !self.paused else { return }
             self.busy = !available
-            if !available && self.phase == .floating && self.speech.systemInterrupted {
-                try? self.enablePlayback()
-            } else if available {
-                self.playbackOnly = false
-            }
             self.message = available ? nil : "Mic interrupted. Your place is saved."
             self.render()
         }
@@ -58,7 +95,7 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
             do {
                 try await self.speech.authorize()
                 try Task.checkCancellation()
-                try self.speech.start()
+                try await self.speech.start(preferPhone: preferPhone)
                 try Task.checkCancellation()
                 self.render()
                 let timer = Timer(timeInterval: 0.4, repeats: true) { [weak self] _ in
@@ -73,6 +110,7 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
                     if self.island.start(self.currentCue, dismissed: { [weak self] in
                         self?.stop("Live Activity ended.", savePlace: true)
                     }) {
+                        self.log("Island started")
                         self.phase = .island
                         return
                     }
@@ -85,15 +123,12 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
         }
     }
 
-    private func enablePlayback() throws {
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playback, mode: .moviePlayback, options: [.mixWithOthers])
-        try session.setActive(true)
-        playbackOnly = true
-    }
-
     private func tick() {
         speech.checkInput()
+        if let controller, phase == .floating, controller.isPictureInPictureSuspended != pipSuspended {
+            pipSuspended = controller.isPictureInPictureSuspended
+            log(pipSuspended ? "PiP suspended" : "PiP restored")
+        }
         // The camera may briefly flush the display layer. Never end a Live
         // Activity because a separate inline video preview missed a frame.
         if phase != .island, !display.enqueue() { render() }
@@ -159,11 +194,11 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
         pip?.delegate = nil
         pip?.stopPictureInPicture()
         pip?.contentSource = nil
+        summarizeBackgroundAudio()
+        background = false
         speech.stop()
-        if playbackOnly {
-            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-            playbackOnly = false
-        }
+        if phase != .idle { log("Stopped") }
+        inputName = nil
         display.clear()
         phase = .idle
         message = reason
@@ -173,10 +208,18 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
     }
 
     func becameActive() {
-        if (phase == .floating || phase == .island) && !paused { speech.resumeIfInterrupted() }
+        summarizeBackgroundAudio()
+        if background && phase != .idle { log("Returned to Lensline") }
+        background = false
+        if phase == .floating || phase == .island { speech.resumeIfInterrupted() }
     }
 
     func enteredBackground() {
+        guard phase != .idle else { return }
+        background = true
+        leftAt = ProcessInfo.processInfo.systemUptime
+        advancedInBackground = false
+        log("Left Lensline")
         if phase == .preparing && !openingWindow && controller == nil {
             stop("Wait for the prompt to open before switching apps.", savePlace: true)
         }
@@ -219,11 +262,14 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
     func pictureInPictureControllerDidStartPictureInPicture(_ pip: AVPictureInPictureController) {
         guard pip === controller, phase == .preparing else { return }
         island.stop()
+        log("PiP started")
         phase = .floating
     }
 
     func pictureInPictureControllerDidStopPictureInPicture(_ pip: AVPictureInPictureController) {
-        if pip === controller { pipFailed("Picture in Picture closed.") }
+        guard pip === controller else { return }
+        log("PiP closed")
+        pipFailed("Picture in Picture closed.")
     }
 
     func pictureInPictureController(_ pip: AVPictureInPictureController,
@@ -245,22 +291,10 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
     func pictureInPictureController(_ pip: AVPictureInPictureController, setPlaying playing: Bool) {
         guard pip === controller, paused == playing else { return }
         paused = !playing
-        if playing {
-            do {
-                try speech.start()
-                playbackOnly = false
-                busy = false
-            } catch {
-                speech.stop()
-                try? enablePlayback()
-                busy = true
-            }
-        } else {
-            speech.stop()
-            try? enablePlayback()
-            busy = false
-            message = nil
-        }
+        log(playing ? "PiP requested play" : "PiP requested pause")
+        busy = false
+        message = nil
+        speech.setPaused(paused)
         render()
         pip.invalidatePlaybackState()
     }
