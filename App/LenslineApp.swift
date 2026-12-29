@@ -9,6 +9,8 @@ struct ScriptScreen: View {
     @AppStorage("script") private var script = ""
     @AppStorage("useIsland") private var useIsland = true
     @AppStorage("preferPhoneMic") private var preferPhone = false
+    @AppStorage("blackmagicInput") private var cameraStream = true
+    @State private var showSetup = false
     @State private var showAudio = false
     @StateObject private var take = Take()
     @Environment(\.scenePhase) private var scenePhase
@@ -52,25 +54,38 @@ struct ScriptScreen: View {
             if idle {
                 editor
                 if !editing {
-                    HStack {
-                        Text("Lensline mic")
-                        Spacer()
-                        Picker("Lensline mic", selection: $preferPhone) {
-                            Text("Automatic").tag(false)
-                            Text("iPhone mic").tag(true)
-                        }
-                        .labelsHidden().tint(accent)
-                    }
-                    if preferPhone {
-                        Text("This requests the iPhone mic and may change audio routing. Check the input in Blackmagic before recording.")
-                            .font(.footnote).foregroundStyle(.secondary)
-                    }
-                    Picker("Display", selection: $useIsland) {
-                        Text("Dynamic Island").tag(true)
-                        Text("Picture in Picture").tag(false)
+                    Picker("Audio source", selection: $cameraStream) {
+                        Text("Blackmagic").tag(true)
+                        Text("Microphone").tag(false)
                     }
                     .pickerStyle(.segmented)
-                    .padding(.top, 10)
+                    if cameraStream {
+                        Button { showSetup = true } label: {
+                            Label("Set up Blackmagic on this iPhone", systemImage: "slider.horizontal.3")
+                                .font(.subheadline.weight(.medium))
+                                .frame(maxWidth: .infinity, minHeight: 46)
+                        }.tint(accent)
+                    } else {
+                        HStack {
+                            Text("Lensline mic")
+                            Spacer()
+                            Picker("Lensline mic", selection: $preferPhone) {
+                                Text("Automatic").tag(false)
+                                Text("iPhone mic").tag(true)
+                            }
+                            .labelsHidden().tint(accent)
+                        }
+                        if preferPhone {
+                            Text("This requests the iPhone mic and may change audio routing. Check the input in Blackmagic before recording.")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
+                        Picker("Display", selection: $useIsland) {
+                            Text("Dynamic Island").tag(true)
+                            Text("Picture in Picture").tag(false)
+                        }
+                        .pickerStyle(.segmented)
+                        .padding(.top, 10)
+                    }
                 }
             } else {
                 VStack(spacing: 14) {
@@ -79,7 +94,7 @@ struct ScriptScreen: View {
                         .clipShape(RoundedRectangle(cornerRadius: 16))
                         .accessibilityLabel("Teleprompter preview")
                     if let input = take.inputName {
-                        Label("Lensline input · " + input, systemImage: "mic")
+                        Label("Lensline input · " + input, systemImage: cameraStream ? "waveform" : "mic")
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
                     if take.phase == .island {
@@ -88,7 +103,9 @@ struct ScriptScreen: View {
                         Button("Switch to Picture in Picture") { take.switchToPiP() }
                             .tint(accent)
                     } else {
-                        Text(take.phase == .preparing ? "Starting…" : "Open your camera app to record.")
+                        Text(take.phase == .preparing ? "Starting…" : cameraStream
+                             ? "In Blackmagic, select Lensline Local before turning on Live Stream."
+                             : "Open your camera app to record.")
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -101,17 +118,17 @@ struct ScriptScreen: View {
             }
             if idle && take.resumableText == script {
                 Button("Resume from last word") {
-                    take.start(script, useIsland: useIsland, preferPhone: preferPhone, resume: true)
+                    take.start(script, useIsland: useIsland, preferPhone: preferPhone, cameraStream: cameraStream, resume: true)
                 }
                 .tint(accent)
                 .frame(minHeight: 44)
             }
             Button {
                 editing = false
-                if idle { take.start(script, useIsland: useIsland, preferPhone: preferPhone) } else { take.stop() }
+                if idle { take.start(script, useIsland: useIsland, preferPhone: preferPhone, cameraStream: cameraStream) } else { take.stop() }
             } label: {
                 Label(idle ? "Start prompt" : "Stop",
-                      systemImage: idle ? (useIsland ? "waveform" : "pip.enter") : "stop.fill")
+                      systemImage: idle ? (useIsland && !cameraStream ? "waveform" : "pip.enter") : "stop.fill")
                     .font(.headline)
                     .frame(maxWidth: .infinity, minHeight: 56)
                     .background(idle && empty ? Color(white: 0.18) : accent, in: Capsule())
@@ -124,6 +141,7 @@ struct ScriptScreen: View {
         .padding(.horizontal, 20)
         .background(Color(red: 0.056, green: 0.064, blue: 0.072).ignoresSafeArea())
         .preferredColorScheme(.dark)
+        .sheet(isPresented: $showSetup) { BlackmagicSetup() }
         .sheet(isPresented: $showAudio) {
             NavigationStack {
                 List {
@@ -132,7 +150,7 @@ struct ScriptScreen: View {
                             Text(event).font(.callout.monospacedDigit())
                         }
                     } footer: {
-                        Text("Times are from Start. Signal means nonzero mic samples, speech means a recognition result, and match means the script advanced. A dash means none was observed while away. Lensline can’t check the audio saved by Blackmagic.")
+                        Text("Times are from Start. Signal means nonzero audio samples, speech means a recognition result, and match means the script advanced. A dash means none was observed while away. Lensline can’t check the audio saved by Blackmagic.")
                     }
                 }
                 .navigationTitle("Audio details")

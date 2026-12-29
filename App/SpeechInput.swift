@@ -63,6 +63,12 @@ final class SpeechInput {
     private var task: SFSpeechRecognitionTask?
     private var tapInstalled = false
     private var monitoring = false
+    private var camera: CameraStream?
+    private var cameraTask: Task<Void, Never>?
+    private var cameraRate: Double = 0
+    private var cameraRetryAt = 0.0
+    var onStreamStatus: ((String?) -> Void)?
+    var onStreamFailure: ((String) -> Void)?
     private var recovery = InputRecovery()
     private var preferPhone = false
     private var paused = false
@@ -84,7 +90,7 @@ final class SpeechInput {
     var onNewUtterance: (() -> Void)?
     var onAvailability: ((Bool) -> Void)?
 
-    func authorize() async throws {
+    func authorize(needsMicrophone: Bool) async throws {
         guard recognizer?.supportsOnDeviceRecognition == true else {
             throw PromptError("On-device English recognition is unavailable on this iPhone.")
         }
@@ -95,10 +101,78 @@ final class SpeechInput {
             throw PromptError("Allow Speech Recognition for Lensline in Settings to follow your script.")
         }
         try Task.checkCancellation()
+        guard needsMicrophone else { return }
         let mic = await withCheckedContinuation { continuation in
             session.requestRecordPermission { continuation.resume(returning: $0) }
         }
         guard mic else { throw PromptError("Allow Microphone for Lensline in Settings to follow your script.") }
+    }
+
+    // Blackmagic is the only recording client. The app's session supports the
+    // PiP video only. Never try to take the mic if streaming is interrupted.
+    func startCameraStream() throws {
+        guard !monitoring else { return }
+        try session.setCategory(.playback, mode: .moviePlayback, options: [.mixWithOthers])
+        try session.setActive(true)
+        monitoring = true
+        previousSignal = nil
+        cameraRetryAt = 0
+        let stream = CameraStream()
+        camera = stream
+        onStreamStatus?("Waiting for Blackmagic")
+        cameraTask = Task { [weak self] in
+            for await event in stream.events() {
+                guard let self, self.camera === stream, !Task.isCancelled else { return }
+                switch event {
+                case .listening:
+                    self.onEvent?("Listening on iPhone loopback")
+                case .connected:
+                    self.onEvent?("Blackmagic connected")
+                    self.resetStream("Waiting for audio")
+                case .disconnected:
+                    self.onEvent?("Stream disconnected")
+                    self.resetStream("Waiting for Blackmagic")
+                case .invalidAudio:
+                    self.onEvent?("AAC decoding failed")
+                    self.resetStream("Check audio format")
+                case .failure(let message):
+                    self.onEvent?(message)
+                    self.onStreamFailure?(message)
+                    return
+                case .samples(let pcm):
+                    if !self.paused { self.acceptCameraAudio(pcm) }
+                }
+            }
+        }
+    }
+
+    private func resetStream(_ status: String) {
+        endRecognition()
+        cameraRate = 0
+        onRoute?(nil)
+        onStreamStatus?(status)
+    }
+
+    private func acceptCameraAudio(_ pcm: AVAudioPCMBuffer) {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard now >= cameraRetryAt else { return }
+        if heartbeat == nil || cameraRate != pcm.format.sampleRate {
+            endRecognition()
+            let pulse = AudioHeartbeat()
+            do { try startRecognition(pulse) }
+            catch {
+                cameraRetryAt = now + 2
+                onEvent?("Speech recognition unavailable")
+                onStreamStatus?("Speech unavailable")
+                return
+            }
+            heartbeat = pulse
+            cameraRate = pcm.format.sampleRate
+            onRoute?("Blackmagic stream")
+            onEvent?("Camera audio · \(Int(cameraRate)) Hz")
+            onStreamStatus?(nil)
+        }
+        heartbeat?.append(pcm)
     }
 
     func start(preferPhone: Bool) async throws {
@@ -216,6 +290,15 @@ final class SpeechInput {
                 if let words { self.onTranscript?(words) }
                 guard self.generation == id, final || error != nil else { return }
                 if let error = error as NSError? { self.onEvent?("Speech error (\(error.domain) \(error.code))") }
+                if self.camera != nil {
+                    if error != nil && Date().timeIntervalSince(self.lastStart) < 2 {
+                        self.cameraRetryAt = ProcessInfo.processInfo.systemUptime + 2
+                        self.resetStream("Restarting speech")
+                    } else {
+                        self.endRecognition()
+                    }
+                    return
+                }
                 if self.engine.isRunning, Date().timeIntervalSince(self.lastStart) > 2 {
                     self.generation = UUID()
                     self.task?.cancel()
@@ -291,6 +374,13 @@ final class SpeechInput {
 
     func checkInput() {
         guard monitoring, !paused else { return }
+        if camera != nil {
+            if heartbeat?.stalled == true {
+                onEvent?("Camera audio stalled")
+                resetStream("Waiting for audio")
+            }
+            return
+        }
         let now = ProcessInfo.processInfo.systemUptime
         if waiting {
             if recovery.retryDue(at: now) { restart() }
@@ -321,6 +411,10 @@ final class SpeechInput {
     func setPaused(_ value: Bool) {
         guard monitoring, paused != value else { return }
         paused = value
+        if camera != nil {
+            resetStream("Waiting for audio")
+            return
+        }
         if paused {
             endRecognition()
             waiting = true
@@ -333,7 +427,7 @@ final class SpeechInput {
     }
 
     func resumeIfInterrupted() {
-        guard monitoring, waiting else { return }
+        guard monitoring, camera == nil, waiting else { return }
         recovery.allowResume()
         if !paused { restart() }
     }
@@ -368,6 +462,10 @@ final class SpeechInput {
 
     func stop() {
         sessionID = UUID()
+        camera?.stop()
+        cameraTask?.cancel()
+        cameraTask = nil
+        camera = nil
         observers.forEach(NotificationCenter.default.removeObserver)
         observers.removeAll()
         endRecognition()

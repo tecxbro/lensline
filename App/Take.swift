@@ -18,6 +18,7 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
     private var lastResult: TimeInterval?
     private var leftAt = 0.0
     private var pipSuspended = false
+    private var streamStatus: String?
 
     private func summarizeBackgroundAudio() {
         guard background else { return }
@@ -49,7 +50,7 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
         IslandSession.clearOrphans()
     }
 
-    func start(_ text: String, useIsland: Bool, preferPhone: Bool, resume: Bool = false) {
+    func start(_ text: String, useIsland: Bool, preferPhone: Bool, cameraStream: Bool, resume: Bool = false) {
         guard phase == .idle else { return }
         if !resume || resumableText != text { script = ScriptFollower(text) }
         sourceText = text
@@ -65,7 +66,14 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
         pipSuspended = false
         lastMatch = nil
         lastResult = nil
-        log(preferPhone ? "Requested iPhone mic" : "Automatic input")
+        streamStatus = nil
+        log(cameraStream ? "Blackmagic · no mic requested" : (preferPhone ? "Requested iPhone mic" : "Automatic input"))
+        speech.onStreamStatus = { [weak self] status in
+            guard let self, self.streamStatus != status else { return }
+            self.streamStatus = status
+            self.render()
+        }
+        speech.onStreamFailure = { [weak self] message in self?.stop(message, savePlace: true) }
         speech.onRoute = { [weak self] in self?.inputName = $0 }
         speech.onEvent = { [weak self] in self?.log($0) }
         speech.onNewUtterance = { [weak self] in self?.script.beginUtterance() }
@@ -93,9 +101,10 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
         startup = Task { [weak self] in
             guard let self else { return }
             do {
-                try await self.speech.authorize()
+                try await self.speech.authorize(needsMicrophone: !cameraStream)
                 try Task.checkCancellation()
-                try await self.speech.start(preferPhone: preferPhone)
+                if cameraStream { try self.speech.startCameraStream() }
+                else { try await self.speech.start(preferPhone: preferPhone) }
                 try Task.checkCancellation()
                 self.render()
                 let timer = Timer(timeInterval: 0.4, repeats: true) { [weak self] _ in
@@ -106,7 +115,7 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
                 }
                 self.frames = timer
                 RunLoop.main.add(timer, forMode: .common)
-                if useIsland {
+                if useIsland && !cameraStream {
                     if self.island.start(self.currentCue, dismissed: { [weak self] in
                         self?.stop("Live Activity ended.", savePlace: true)
                     }) {
@@ -229,6 +238,7 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
         let status: String?
         if busy { status = "Mic unavailable" }
         else if paused { status = "Paused" }
+        else if let streamStatus { status = streamStatus }
         else if script.finished { status = "End of script" }
         else { status = nil }
         return script.cue(status: status)

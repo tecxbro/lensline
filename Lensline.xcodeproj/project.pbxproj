@@ -10,17 +10,27 @@
 		04F6FE6DD052BE4065DCA876 /* ScriptFollower.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC16F8781A5FCD7377B87CBE /* ScriptFollower.swift */; };
 		18C56BAB373119652A86520D /* PromptCue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A551844375D7447317D0533 /* PromptCue.swift */; };
 		25FE58C5C4915A7139DDC7EB /* IslandSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00D27B2C5353FC8D7BB1F007 /* IslandSession.swift */; };
+		2AD29DB713BE5EDABF61C74C /* TransportAudioTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A75EEA4CEBFBEE026C443283 /* TransportAudioTests.swift */; };
 		3B355458933F2150677D2DCA /* SpeechInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = E120FBDB0DD2AD2C2BF3EF0E /* SpeechInput.swift */; };
 		53777E06679AC730FCF030A3 /* PromptWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24060A59FBD3DB2D5B2D5CD8 /* PromptWidget.swift */; };
+		669A8FAD5F64159252776285 /* SRT-License.txt in Resources */ = {isa = PBXBuildFile; fileRef = 84B83B8DB6530286C326138B /* SRT-License.txt */; };
+		705BA105FA54ED53F742E836 /* BlackmagicSetup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BEB6D08CABDEA40603192E4 /* BlackmagicSetup.swift */; };
+		7B3F1C5CB0351AE11137248E /* CameraAudioDecoderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8519D18F647D7C51C020272E /* CameraAudioDecoderTests.swift */; };
 		81A332E9B85F73B952500A6F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7F194FE6F5C52F35971E65D3 /* Assets.xcassets */; };
 		8825E51FF4B65D6BED9E9208 /* PromptCue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A551844375D7447317D0533 /* PromptCue.swift */; };
 		8CD0286808CA621BEB79A5AB /* PromptDisplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D4DA2052F4A39C99C4DEAC6 /* PromptDisplay.swift */; };
 		8F03D00B61041468D83FA7A3 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 86286451AF32F9B0A3E2043C /* PrivacyInfo.xcprivacy */; };
+		931049235DBD5141085D183E /* CameraStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = E436D3F3CA8D9BD6681DFB6A /* CameraStream.swift */; };
+		94558C099CA20452DC3A5478 /* CameraStreamTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBB1014659A38E3615337448 /* CameraStreamTests.swift */; };
+		9E801A1A7032A467687CAD56 /* libc++.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = 0CEA3085C8D2F5F5FD381373 /* libc++.tbd */; };
+		A27E3EE628385C57BAB14DCD /* CameraAudioDecoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73DE6917D605D7DB626BE23E /* CameraAudioDecoder.swift */; };
+		C0D4DB40055F912D1DA70FA1 /* TransportAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A9BA19292041D42D2D005C5 /* TransportAudio.swift */; };
 		C5AD7858927B2F62BB0BB60B /* Take.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCE8B9FD7CBB3CFF2879DEE4 /* Take.swift */; };
 		D5D2DA10F466D032B7998E60 /* ScriptFollowerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67211D49216691C456E949AF /* ScriptFollowerTests.swift */; };
 		D715E07CBCAF34C974CFDFFD /* LenslineApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC0E24A078C24EBEFF76C92E /* LenslineApp.swift */; };
 		E29C0939825A0919B8462EE0 /* LenslineIsland.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AB2AFC02EF56276B49292C25 /* LenslineIsland.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		E9C9F63043ED36E0AE91ADBF /* PiPStartup.swift in Sources */ = {isa = PBXBuildFile; fileRef = BADDD4A65E687DB6BA048C08 /* PiPStartup.swift */; };
+		F3ED785DE6B5EE399CFD615F /* CSRT.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = D446FB59FD1D0FC5A9721716 /* CSRT.xcframework */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -57,24 +67,46 @@
 /* Begin PBXFileReference section */
 		00D27B2C5353FC8D7BB1F007 /* IslandSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandSession.swift; sourceTree = "<group>"; };
 		06F433C1F831D2FFCCED7D31 /* ARCHITECTURE.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = ARCHITECTURE.md; sourceTree = "<group>"; };
+		0CEA3085C8D2F5F5FD381373 /* libc++.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = "libc++.tbd"; path = "usr/lib/libc++.tbd"; sourceTree = SDKROOT; };
 		24060A59FBD3DB2D5B2D5CD8 /* PromptWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptWidget.swift; sourceTree = "<group>"; };
 		2D4DA2052F4A39C99C4DEAC6 /* PromptDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptDisplay.swift; sourceTree = "<group>"; };
+		3A9BA19292041D42D2D005C5 /* TransportAudio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransportAudio.swift; sourceTree = "<group>"; };
 		41B6BB001557E93B682F1714 /* LenslineTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = LenslineTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		4A551844375D7447317D0533 /* PromptCue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptCue.swift; sourceTree = "<group>"; };
 		67211D49216691C456E949AF /* ScriptFollowerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScriptFollowerTests.swift; sourceTree = "<group>"; };
+		73DE6917D605D7DB626BE23E /* CameraAudioDecoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraAudioDecoder.swift; sourceTree = "<group>"; };
 		7F194FE6F5C52F35971E65D3 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		800F23F22878076B329EC062 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
+		84B83B8DB6530286C326138B /* SRT-License.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "SRT-License.txt"; sourceTree = "<group>"; };
+		8519D18F647D7C51C020272E /* CameraAudioDecoderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraAudioDecoderTests.swift; sourceTree = "<group>"; };
 		86286451AF32F9B0A3E2043C /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		8BEB6D08CABDEA40603192E4 /* BlackmagicSetup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlackmagicSetup.swift; sourceTree = "<group>"; };
 		92AF9C6178052F1A4A80686A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		9316CD2879CD706534581806 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		959A7429B4890B5895BF7479 /* Lensline.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Lensline.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A75EEA4CEBFBEE026C443283 /* TransportAudioTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransportAudioTests.swift; sourceTree = "<group>"; };
 		AB2AFC02EF56276B49292C25 /* LenslineIsland.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = LenslineIsland.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		BADDD4A65E687DB6BA048C08 /* PiPStartup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PiPStartup.swift; sourceTree = "<group>"; };
 		BCE8B9FD7CBB3CFF2879DEE4 /* Take.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Take.swift; sourceTree = "<group>"; };
+		D446FB59FD1D0FC5A9721716 /* CSRT.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = CSRT.xcframework; path = Vendor/CSRT.xcframework; sourceTree = "<group>"; };
 		DC16F8781A5FCD7377B87CBE /* ScriptFollower.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScriptFollower.swift; sourceTree = "<group>"; };
 		E120FBDB0DD2AD2C2BF3EF0E /* SpeechInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechInput.swift; sourceTree = "<group>"; };
+		E436D3F3CA8D9BD6681DFB6A /* CameraStream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraStream.swift; sourceTree = "<group>"; };
 		EC0E24A078C24EBEFF76C92E /* LenslineApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LenslineApp.swift; sourceTree = "<group>"; };
+		FBB1014659A38E3615337448 /* CameraStreamTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraStreamTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		3E08ABE75D67B5FCE994F60A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F3ED785DE6B5EE399CFD615F /* CSRT.xcframework in Frameworks */,
+				9E801A1A7032A467687CAD56 /* libc++.tbd in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
 		1E15E5E70807E8184D70547D /* Shared */ = {
@@ -108,6 +140,9 @@
 			isa = PBXGroup;
 			children = (
 				7F194FE6F5C52F35971E65D3 /* Assets.xcassets */,
+				8BEB6D08CABDEA40603192E4 /* BlackmagicSetup.swift */,
+				73DE6917D605D7DB626BE23E /* CameraAudioDecoder.swift */,
+				E436D3F3CA8D9BD6681DFB6A /* CameraStream.swift */,
 				9316CD2879CD706534581806 /* Info.plist */,
 				00D27B2C5353FC8D7BB1F007 /* IslandSession.swift */,
 				EC0E24A078C24EBEFF76C92E /* LenslineApp.swift */,
@@ -116,7 +151,9 @@
 				2D4DA2052F4A39C99C4DEAC6 /* PromptDisplay.swift */,
 				DC16F8781A5FCD7377B87CBE /* ScriptFollower.swift */,
 				E120FBDB0DD2AD2C2BF3EF0E /* SpeechInput.swift */,
+				84B83B8DB6530286C326138B /* SRT-License.txt */,
 				BCE8B9FD7CBB3CFF2879DEE4 /* Take.swift */,
+				3A9BA19292041D42D2D005C5 /* TransportAudio.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -124,7 +161,10 @@
 		A12942EBB2B5210F9186E9C1 /* Tests */ = {
 			isa = PBXGroup;
 			children = (
+				8519D18F647D7C51C020272E /* CameraAudioDecoderTests.swift */,
+				FBB1014659A38E3615337448 /* CameraStreamTests.swift */,
 				67211D49216691C456E949AF /* ScriptFollowerTests.swift */,
+				A75EEA4CEBFBEE026C443283 /* TransportAudioTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -138,8 +178,18 @@
 				30BDB97C1378608C7ECCA21D /* Island */,
 				1E15E5E70807E8184D70547D /* Shared */,
 				A12942EBB2B5210F9186E9C1 /* Tests */,
+				E570A228C8344645BCC7594B /* Frameworks */,
 				27B3FD55273C0C3419B759E8 /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		E570A228C8344645BCC7594B /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				D446FB59FD1D0FC5A9721716 /* CSRT.xcframework */,
+				0CEA3085C8D2F5F5FD381373 /* libc++.tbd */,
+			);
+			name = Frameworks;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -186,6 +236,7 @@
 			buildPhases = (
 				6A488B5EBDF78B39F19C79EC /* Sources */,
 				8947EF09A497F2A5EDA5FC81 /* Resources */,
+				3E08ABE75D67B5FCE994F60A /* Frameworks */,
 				AB6AE3FA072F893DD1036E89 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
@@ -251,6 +302,7 @@
 			files = (
 				81A332E9B85F73B952500A6F /* Assets.xcassets in Resources */,
 				8F03D00B61041468D83FA7A3 /* PrivacyInfo.xcprivacy in Resources */,
+				669A8FAD5F64159252776285 /* SRT-License.txt in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -261,7 +313,10 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				7B3F1C5CB0351AE11137248E /* CameraAudioDecoderTests.swift in Sources */,
+				94558C099CA20452DC3A5478 /* CameraStreamTests.swift in Sources */,
 				D5D2DA10F466D032B7998E60 /* ScriptFollowerTests.swift in Sources */,
+				2AD29DB713BE5EDABF61C74C /* TransportAudioTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -269,6 +324,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				705BA105FA54ED53F742E836 /* BlackmagicSetup.swift in Sources */,
+				A27E3EE628385C57BAB14DCD /* CameraAudioDecoder.swift in Sources */,
+				931049235DBD5141085D183E /* CameraStream.swift in Sources */,
 				25FE58C5C4915A7139DDC7EB /* IslandSession.swift in Sources */,
 				D715E07CBCAF34C974CFDFFD /* LenslineApp.swift in Sources */,
 				E9C9F63043ED36E0AE91ADBF /* PiPStartup.swift in Sources */,
@@ -277,6 +335,7 @@
 				04F6FE6DD052BE4065DCA876 /* ScriptFollower.swift in Sources */,
 				3B355458933F2150677D2DCA /* SpeechInput.swift in Sources */,
 				C5AD7858927B2F62BB0BB60B /* Take.swift in Sources */,
+				C0D4DB40055F912D1DA70FA1 /* TransportAudio.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -340,7 +399,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 7;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = 7296JZ5BZ4;
 				ENABLE_NS_ASSERTIONS = NO;
@@ -407,6 +466,10 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"\"Vendor\"",
+				);
 				INFOPLIST_FILE = App/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -470,7 +533,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 7;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = 7296JZ5BZ4;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -509,6 +572,10 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"\"Vendor\"",
+				);
 				INFOPLIST_FILE = App/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

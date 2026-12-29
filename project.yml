@@ -10,7 +10,7 @@ settings:
     SUPPORTS_MACCATALYST: NO
     DEVELOPMENT_TEAM: 7296JZ5BZ4
     CODE_SIGN_STYLE: Automatic
-    CURRENT_PROJECT_VERSION: 6
+    CURRENT_PROJECT_VERSION: 7
     MARKETING_VERSION: "0.1"
 targets:
   Lensline:
@@ -18,6 +18,9 @@ targets:
     platform: iOS
     sources: [App, Shared]
     dependencies:
+      - framework: Vendor/CSRT.xcframework
+        embed: false
+      - sdk: libc++.tbd
       - target: LenslineIsland
         embed: true
     settings:
