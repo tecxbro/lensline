@@ -20,6 +20,7 @@
 		D5D2DA10F466D032B7998E60 /* ScriptFollowerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67211D49216691C456E949AF /* ScriptFollowerTests.swift */; };
 		D715E07CBCAF34C974CFDFFD /* LenslineApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC0E24A078C24EBEFF76C92E /* LenslineApp.swift */; };
 		E29C0939825A0919B8462EE0 /* LenslineIsland.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AB2AFC02EF56276B49292C25 /* LenslineIsland.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		E9C9F63043ED36E0AE91ADBF /* PiPStartup.swift in Sources */ = {isa = PBXBuildFile; fileRef = BADDD4A65E687DB6BA048C08 /* PiPStartup.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -66,6 +67,7 @@
 		9316CD2879CD706534581806 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		959A7429B4890B5895BF7479 /* Lensline.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Lensline.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AB2AFC02EF56276B49292C25 /* LenslineIsland.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = LenslineIsland.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		BADDD4A65E687DB6BA048C08 /* PiPStartup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PiPStartup.swift; sourceTree = "<group>"; };
 		BCE8B9FD7CBB3CFF2879DEE4 /* Take.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Take.swift; sourceTree = "<group>"; };
 		DC16F8781A5FCD7377B87CBE /* ScriptFollower.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScriptFollower.swift; sourceTree = "<group>"; };
 		E120FBDB0DD2AD2C2BF3EF0E /* SpeechInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechInput.swift; sourceTree = "<group>"; };
@@ -107,6 +109,7 @@
 				9316CD2879CD706534581806 /* Info.plist */,
 				00D27B2C5353FC8D7BB1F007 /* IslandSession.swift */,
 				EC0E24A078C24EBEFF76C92E /* LenslineApp.swift */,
+				BADDD4A65E687DB6BA048C08 /* PiPStartup.swift */,
 				86286451AF32F9B0A3E2043C /* PrivacyInfo.xcprivacy */,
 				2D4DA2052F4A39C99C4DEAC6 /* PromptDisplay.swift */,
 				DC16F8781A5FCD7377B87CBE /* ScriptFollower.swift */,
@@ -264,6 +267,7 @@
 			files = (
 				25FE58C5C4915A7139DDC7EB /* IslandSession.swift in Sources */,
 				D715E07CBCAF34C974CFDFFD /* LenslineApp.swift in Sources */,
+				E9C9F63043ED36E0AE91ADBF /* PiPStartup.swift in Sources */,
 				18C56BAB373119652A86520D /* PromptCue.swift in Sources */,
 				8CD0286808CA621BEB79A5AB /* PromptDisplay.swift in Sources */,
 				04F6FE6DD052BE4065DCA876 /* ScriptFollower.swift in Sources */,

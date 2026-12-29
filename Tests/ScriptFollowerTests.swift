@@ -174,29 +174,24 @@ extension ScriptFollowerTests {
         #expect(!script.cue().micInterrupted)
     }
 
-    @Test func timedPiPAdvancesByPrintedWordAndStopsAtEnd() {
-        var script = ScriptFollower("Go-go.\nGo-go.\nNext")
-        script.advancePrintedWord()
-        #expect(script.cue().nextWord == "Go-go.")
-        #expect(script.position == 2)
-        script.advancePrintedWord()
-        #expect(script.cue().nextWord == "Next")
-        script.advancePrintedWord()
-        script.advancePrintedWord()
-        #expect(script.finished)
+    @Test func transientPiPAvailabilityDoesNotStartTheWindow() {
+        var gate = PiPStartup()
+        #expect(gate.shouldRequest(ready: true, at: 0) == false)
+        #expect(gate.shouldRequest(ready: false, at: 0.004) == false)
+        #expect(gate.shouldRequest(ready: true, at: 0.1) == false)
+        #expect(gate.shouldRequest(ready: true, at: 0.2) == false)
+        #expect(!gate.requested)
+        #expect(gate.shouldRequest(ready: true, at: 0.25) == true)
     }
 
-    @Test func clockHonorsCountdownAndPauseWithoutSkipping() {
-        var clock = PromptClock(wordsPerMinute: 120)
-        for i in 0...10 {
-            let advanced = clock.tick(at: Double(i)/2)
-            #expect(!advanced)
-        }
-        #expect(clock.leadIn == 0)
-        #expect(clock.tick(at: 5.5) == true)
-        clock.resetTick()
-        #expect(clock.tick(at: 50) == false)
-        #expect(clock.tick(at: 50.25) == false)
-        #expect(clock.tick(at: 50.5) == true)
+    @Test func silentPiPRejectionGetsOnlyOneStableRetry() {
+        var gate = PiPStartup()
+        #expect(gate.shouldRequest(ready: true, at: 0) == false)
+        #expect(gate.shouldRequest(ready: true, at: 0.15) == true)
+        #expect(gate.shouldRequest(ready: true, at: 0.9) == false)
+        #expect(gate.shouldRequest(ready: false, at: 1.2) == false)
+        #expect(gate.shouldRequest(ready: true, at: 1.3) == false)
+        #expect(gate.shouldRequest(ready: true, at: 1.5) == true)
+        #expect(gate.shouldRequest(ready: true, at: 4) == false)
     }
 }

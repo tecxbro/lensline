@@ -9,7 +9,6 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
     @Published private(set) var message: String?
     @Published private(set) var resumableText: String?
     private var sourceText = ""
-    private var clock: PromptClock?
     private var playbackOnly = false
     let display = PromptDisplay()
     private let speech = SpeechInput()
@@ -27,12 +26,11 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
         IslandSession.clearOrphans()
     }
 
-    func start(_ text: String, useIsland: Bool, timedSpeed: Int? = nil, resume: Bool = false) {
+    func start(_ text: String, useIsland: Bool, resume: Bool = false) {
         guard phase == .idle else { return }
         if !resume || resumableText != text { script = ScriptFollower(text) }
         sourceText = text
         resumableText = nil
-        clock = useIsland ? nil : timedSpeed.map { PromptClock(wordsPerMinute: $0) }
         guard !script.isEmpty else { message = "Enter a script with a few words."; return }
         phase = .preparing
         message = nil
@@ -44,7 +42,7 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
             if old != self.script.position { self.render() }
         }
         speech.onAvailability = { [weak self] available in
-            guard let self, self.phase != .idle, self.clock == nil, !self.paused else { return }
+            guard let self, self.phase != .idle, !self.paused else { return }
             self.busy = !available
             if !available && self.phase == .floating && self.speech.systemInterrupted {
                 try? self.enablePlayback()
@@ -58,16 +56,12 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
         startup = Task { [weak self] in
             guard let self else { return }
             do {
-                if self.clock == nil {
-                    try await self.speech.authorize()
-                    try Task.checkCancellation()
-                    try self.speech.start()
-                } else {
-                    try self.enablePlayback()
-                }
+                try await self.speech.authorize()
+                try Task.checkCancellation()
+                try self.speech.start()
                 try Task.checkCancellation()
                 self.render()
-                let timer = Timer(timeInterval: self.clock == nil ? 0.4 : 0.1, repeats: true) { [weak self] _ in
+                let timer = Timer(timeInterval: 0.4, repeats: true) { [weak self] _ in
                     Task { @MainActor in
                         guard let self, self.phase != .idle else { return }
                         self.tick()
@@ -99,19 +93,7 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
     }
 
     private func tick() {
-        if clock == nil {
-            speech.checkInput()
-        } else if phase == .floating, !paused, !script.finished {
-            let countdown = clock?.leadIn.rounded(.up)
-            if clock?.tick(at: ProcessInfo.processInfo.systemUptime) == true {
-                script.advancePrintedWord()
-                render()
-                return
-            } else if countdown != clock?.leadIn.rounded(.up) {
-                render()
-                return
-            }
-        }
+        speech.checkInput()
         // The camera may briefly flush the display layer. Never end a Live
         // Activity because a separate inline video preview missed a frame.
         if phase != .island, !display.enqueue() { render() }
@@ -138,18 +120,31 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
         controller = pip
         pip.delegate = self
         pip.requiresLinearPlayback = true
-        for _ in 0..<60 {
-            if pip.isPictureInPicturePossible { break }
-            try await Task.sleep(nanoseconds: 100_000_000)
+        // AVKit can report possible during controller initialization, before
+        // the system PiP window can accept a request. Wait for a rendered
+        // preview and stable eligibility across separate main-loop turns.
+        var gate = PiPStartup()
+        for _ in 0..<120 {
+            try Task.checkCancellation()
+            guard controller === pip, phase == .preparing else { return }
+            if pip.isPictureInPictureActive {
+                pictureInPictureControllerDidStartPictureInPicture(pip)
+                return
+            }
+            let ready = display.readyForPiP && pip.isPictureInPicturePossible
+                && UIApplication.shared.applicationState == .active
+            if !openingWindow && gate.shouldRequest(ready: ready, at: ProcessInfo.processInfo.systemUptime) {
+                pip.startPictureInPicture()
+            }
+            try await Task.sleep(nanoseconds: 50_000_000)
         }
-        try Task.checkCancellation()
-        guard pip.isPictureInPicturePossible else {
-            throw PromptError("Picture in Picture couldn’t start. Return to Lensline and try again.")
+        guard controller === pip, phase == .preparing else { return }
+        if pip.isPictureInPictureActive {
+            pictureInPictureControllerDidStartPictureInPicture(pip)
+        } else {
+            pipFailed(gate.requested ? "The floating window didn’t open. Try again."
+                                     : "Picture in Picture isn’t ready. Return to Lensline and try again.")
         }
-        self.openingWindow = true
-        pip.startPictureInPicture()
-        try await Task.sleep(nanoseconds: 6_000_000_000)
-        if self.phase == .preparing { self.pipFailed("The floating window didn’t open. Try again.") }
     }
 
     func stop(_ reason: String? = nil, savePlace: Bool = false) {
@@ -169,7 +164,6 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
             playbackOnly = false
         }
-        clock = nil
         display.clear()
         phase = .idle
         message = reason
@@ -192,7 +186,6 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
         let status: String?
         if busy { status = "Mic unavailable" }
         else if paused { status = "Paused" }
-        else if let clock, clock.leadIn > 0 { status = "Starting in \(Int(ceil(clock.leadIn)))…" }
         else if script.finished { status = "End of script" }
         else { status = nil }
         return script.cue(status: status)
@@ -219,8 +212,12 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
         }
     }
 
+    func pictureInPictureControllerWillStartPictureInPicture(_ pip: AVPictureInPictureController) {
+        if pip === controller { openingWindow = true }
+    }
+
     func pictureInPictureControllerDidStartPictureInPicture(_ pip: AVPictureInPictureController) {
-        guard pip === controller else { return }
+        guard pip === controller, phase == .preparing else { return }
         island.stop()
         phase = .floating
     }
@@ -248,9 +245,7 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
     func pictureInPictureController(_ pip: AVPictureInPictureController, setPlaying playing: Bool) {
         guard pip === controller, paused == playing else { return }
         paused = !playing
-        if clock != nil {
-            clock?.resetTick()
-        } else if playing {
+        if playing {
             do {
                 try speech.start()
                 playbackOnly = false

@@ -40,6 +40,12 @@ final class PromptDisplay {
 
     init() { layer.videoGravity = .resizeAspect }
 
+    var readyForPiP: Bool {
+        guard layer.superlayer != nil, !layer.bounds.isEmpty, lastFrame != nil else { return false }
+        if #available(iOS 17.4, *) { return layer.isReadyForDisplay }
+        return layer.status == .rendering
+    }
+
     func draw(_ cue: PromptCue) -> Bool {
         var buffer: CVPixelBuffer?
         let attributes = [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary
