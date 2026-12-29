@@ -3,12 +3,12 @@ import Security
 
 /// The camera app presents a self-signed certificate. Only this ephemeral client
 /// may trust the first local certificate, and only for the lifetime of one take.
-private final class PhoneEndpoint: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+final class PhoneEndpoint: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     private let lock = NSLock()
     private var pin: Data?
 
     func urlSession(_ session: URLSession, task: URLSessionTask,
-                    willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URL,
+                    willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
                     completionHandler: @escaping (URLRequest?) -> Void) {
         completionHandler(nil)
     }

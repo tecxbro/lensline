@@ -1,60 +1,51 @@
 # Lensline
 
-An iPhone teleprompter that colors the words you speak in green. Paste an English script and press **Start prompt**. Silence holds your place. Lensline uses Apple's on-device speech recognizer. It has no account, API keys, cloud backend, or timed scrolling.
+Paste an English script and tap **Start**. The default microphone mode follows spoken words in a movable Picture in Picture window. A pause holds the cue. Speech recognition requires on-device US English support. There is no account, key, subscription, timed scrolling or online recognition fallback.
 
-## Blackmagic on one iPhone
+**Build 8 is an experiment.** No physical iPhone take has established that Blackmagic Camera can record clean audio while Lensline follows speech on the same phone. Microphone mode can compete with another recorder. Use the separate **Blackmagic link** experiment for a camera take.
 
-Build 7 defaults to **Blackmagic**. The phone receives the camera's local audio and video stream, discards video, and matches speech on device. Lensline requests speech recognition only in this mode. No Mac, Wi-Fi receiver, or streaming account is required. **This is experimental.** Blackmagic accepting a same-device destination, continued PiP execution, and the sound on the saved recording still need a physical take.
+## Try Blackmagic Camera
 
-### Set up once
+1. On a trusted network, open Blackmagic Camera 3.4 or newer. Under **Settings → Network Access → HTTP Server**, enable the server. Keep the default encrypted connection. Check **Remote Camera Control → Camera Available for → Control and Monitor**. Leave Live Stream off. Disconnect other controllers.
+2. In Lensline, tap **Microphone → Blackmagic link… → Use Blackmagic link** once. Paste a short script and tap **Start**. Allow speech recognition and wait for the floating prompt.
+3. Open Blackmagic. Lensline attempts to configure a stream to this phone automatically. Check the front camera, format, selected mic and meter. Say the first line and wait for green words before recording. If the link fails or the settings changed, stop the test.
+4. Tap **Record** in Blackmagic. Read another line, pause for three seconds, then finish. Stop recording and stay in Blackmagic until **Take complete**. Verify Live Stream is off. Turn off HTTP Server when finished.
+5. Play the saved clip. Compare sync, volume and quality with a Blackmagic-only take. Repeat with the DJI Mic Mini receiver selected in Blackmagic. Verify each route separately.
 
-1. In Lensline, tap **Set up Blackmagic on this iPhone → Save Lensline preset**. Save the XML file under **On My iPhone**.
-2. In Blackmagic Camera, open **Settings → Live Stream → Platform → Import Stream Settings** and choose that file. Select **Lensline Local**. Leave Live Stream off until the prompt opens.
+The server setting may allow other devices on your network to control the camera. Lensline only contacts loopback. The camera selects a destination and starts streaming in separate requests. Never change destinations or use another controller during the test. If you leave early, PiP closes, or you see **Check Live Stream**, check the camera directly, stop any remaining stream and check the previous platform. Streaming can change the camera format or add load. An existing active recording or broadcast blocks setup.
 
-### Record
+### Sample script
 
-1. Paste your script in Lensline. Choose **Blackmagic** and tap **Start prompt**. Allow speech recognition. Wait for the floating window.
-2. Open Blackmagic and verify **Lensline Local** is the selected platform **before** turning on Live Stream. A different destination may broadcast publicly. The supplied preset uses only `srt://127.0.0.1:19873`.
-3. When the waiting message clears, speak a line and check the highlight. Select the intended camera mic, check the meter, then tap **Record** separately. Check the saved clip after a short take.
-4. Stop recording and turn off Live Stream before closing the prompt. Closing Lensline cannot turn off Blackmagic's stream.
+> Today I’m testing my camera.
+> My voice moves these words.
+> Now I’ll take a breath.
+> And here is the last line.
 
-**Waiting for Blackmagic** means there is no active connection. **Waiting for audio** means the receiver has connected but has no current decodable audio. The receiver expects AAC-LC mono or stereo at 44.1 or 48 kHz. The normal recording format and stream format may differ. No automatic switch to a microphone or timed scroll occurs.
+## Record without a camera link
 
-## Microphone mode
+Choose **Microphone → Record in Lensline** (or open the current source menu), paste the script, hold the phone upright and tap **Record**. Allow camera, mic and speech access. Stay in Lensline. Tap **Stop**, then **Share last movie** or open **Files → On My iPhone → Lensline**. This uses Lensline’s own front camera capture and shares audio with recognition. It does not offer Blackmagic’s camera controls. Check a short take before relying on it.
 
-Choose **Microphone** to use the original voice follower without the stream. This mode offers Dynamic Island and PiP.
+## Microphone and Dynamic Island
 
-1. Allow microphone and speech recognition access. The phone needs on-device US English recognition.
-2. Leave **Lensline mic** on **Automatic** initially. **iPhone mic** requests the built-in input and can change the system route. Check Blackmagic's input again after switching.
-3. Choose **Dynamic Island** for short cues. Touch and hold for two lines. Choose **Picture in Picture** for a movable two-line window. Wait for it to open before switching apps.
-4. Read the script. Stop in Lensline when finished. If the window closes unexpectedly, the original script can resume from the last matched word in the same app session.
+Choose **Microphone** for reading or rehearsal. **Automatic** follows the iOS input. **iPhone mic** explicitly requests a route change and may affect other apps. Picture in Picture is the default on a fresh installation. Dynamic Island is optional. Touch and hold the Island to expand it. If input stops, return to Lensline. A closed prompt can offer to resume the same script from the last matched word.
 
-The app saves your script and display and mic preferences locally. It keeps no audio files or transcript history. A Live Activity can show the current cue on the Island. Stop it before handing the phone to someone else.
+## Diagnose on the phone
 
-## Check a Blackmagic take
+Tap the waveform in Lensline to read or share **Audio details** before starting another take. The log includes the build, iOS version, input type, interruptions, speech and PiP events. It omits the script, transcript, device names, stream keys and raw audio. See [diagnostics](ARCHITECTURE.md#diagnostics) and [research and limitations](RESEARCH.md).
 
-Use the physical phone with [iPhone Mirroring disconnected](https://support.apple.com/en-us/120421). Apple restricts camera and microphone access while mirroring.
-
-- Record a short clip in Blackmagic alone to establish that the camera and chosen mic work. Then follow the recording steps above with the same mic.
-- Read a line, pause for several seconds, then read the next line. Check that highlighting stops and resumes with your voice during the recording. Play back the saved clip and check the voice and video separately.
-- Return to Lensline and tap the waveform. **Audio details** shows route changes, interruptions, PiP events, and the last signal, recognition result, and script match while away. A dash means that event wasn't observed. The report clears on the next take. See [how to interpret a failure](ARCHITECTURE.md#interpreting-a-take).
+The script and preferences remain in app storage. Build 7's stream selection never authorizes automatic camera control. Only **Record in Lensline** saves a movie in this app. The link adds a reusable Lensline Local SRT service in Blackmagic. Neither recording mode uploads footage to Lensline.
 
 ## Build
 
-Open [Lensline.xcodeproj](Lensline.xcodeproj) with Xcode 27 and the iOS 27 SDK or newer. The app targets iOS 16.0 and the Live Activity extension targets iOS 16.2. A TestFlight install needs neither a USB cable nor a local copy of Xcode.
-
-For an unsigned iPhone build from the repository root, run
+Use [Lensline.xcodeproj](Lensline.xcodeproj) with Xcode 27.2 and iOS SDK 27.2 as configured in [CI](.github/workflows/ios.yml). Minimum targets are iOS 16.0 for Lensline and 16.2 for the widget. Edit [project.yml](project.yml) and run XcodeGen when regenerating the project.
 
 ```sh
 xcodebuild -project Lensline.xcodeproj -scheme Lensline \
   -configuration Release -destination 'generic/platform=iOS' \
   -derivedDataPath "$PWD/DerivedData/LocalBuild" CODE_SIGNING_ALLOWED=NO build
+gh workflow run ios.yml --ref fix/pip-startup
 ```
 
-The product is in `DerivedData/LocalBuild/Build/Products/Release-iphoneos/Lensline.app`. Distribution requires signing both the app and its embedded extension. For project configuration changes, edit [project.yml](project.yml) and run `xcodegen generate`. Normal Swift edits require no regeneration.
+CI builds an unsigned device IPA, validates packaging, and runs the [tests](Tests) in a simulator. TestFlight requires an Apple distribution archive, signing for both targets and an App Store Connect upload. This repository has no such workflow. The unsigned artifact cannot be installed from TestFlight.
 
-[CI](.github/workflows/ios.yml) compiles for a generic iPhone, checks packaging and runs [Swift tests](Tests) in a simulator. It cannot validate third-party audio routing. See [architecture and evidence](ARCHITECTURE.md).
-
-### Streaming dependency
-
-The checked-in static [SRT framework](Vendor/CSRT.xcframework) is built from [Haivision SRT 1.5.7](https://github.com/Haivision/srt/tree/v1.5.7) under the [MPL 2.0](App/SRT-License.txt). The iPhone and simulator builds use the same upstream source. To regenerate, move the existing framework aside and run [Scripts/build-srt.sh](Scripts/build-srt.sh) from a Mac with CMake 3.31 and Xcode. CMake is unnecessary for a regular build.
+The checked-in [SRT framework](Vendor/CSRT.xcframework) uses [Haivision SRT 1.5.7](https://github.com/Haivision/srt/tree/v1.5.7) under [MPL 2.0](App/SRT-License.txt). To regenerate, move the existing framework aside and use [Scripts/build-srt.sh](Scripts/build-srt.sh) on a Mac with CMake 3.31 and Xcode.

@@ -163,3 +163,23 @@ extension CameraStreamTests {
         #expect(timeline.start == start)
     }
 }
+
+extension CameraStreamTests {
+    @Test func cameraClientDeclinesHTTPRedirects() throws {
+        let delegate: URLSessionTaskDelegate = PhoneEndpoint()
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.invalidateAndCancel() }
+        let original = try #require(URL(string: "https://127.0.0.1:4444/control/api/v1/access/status"))
+        let other = try #require(URL(string: "https://example.org/"))
+        let response = try #require(HTTPURLResponse(url: original, statusCode: 307, httpVersion: "HTTP/1.1",
+                                                    headerFields: ["Location": other.absoluteString]))
+        // The task is never resumed. Call through the optional delegate method
+        // so a signature mismatch cannot silently enable default redirection.
+        let called: Void? = delegate.urlSession?(session, task: session.dataTask(with: original),
+                                                 willPerformHTTPRedirection: response,
+                                                 newRequest: URLRequest(url: other)) { redirect in
+            #expect(redirect == nil)
+        }
+        #expect(called != nil)
+    }
+}
