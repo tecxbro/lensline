@@ -1,0 +1,100 @@
+import Foundation
+
+/// Each partial result replaces the previous transcript for the same recognition task.
+/// Track its cursor history so repeated callbacks and revised words don't advance twice.
+struct ScriptFollower {
+    private let words: [String]
+    private let phrases: [String]
+    private let phraseForWord: [Int]
+    private let wordRanges: [NSRange]
+    private var previousTranscript: [String] = []
+    private var positions: [Int] = [0]
+    private(set) var position = 0
+
+    init(_ script: String) {
+        var vocabulary: [String] = []
+        var rows: [String] = []
+        var indices: [Int] = []
+        var ranges: [NSRange] = []
+        var row = ""
+        for line in script.components(separatedBy: .newlines) {
+            for printed in line.split(whereSeparator: { $0.isWhitespace }) {
+                let tokens = Self.tokens(String(printed))
+                guard !tokens.isEmpty else { continue }
+                if !row.isEmpty && row.count + printed.count > 24 {
+                    rows.append(row)
+                    row = ""
+                }
+                if !row.isEmpty { row += " " }
+                let range = NSRange(location: row.utf16.count, length: printed.utf16.count)
+                ranges.append(contentsOf: Array(repeating: range, count: tokens.count))
+                row += printed
+                vocabulary.append(contentsOf: tokens)
+                indices.append(contentsOf: Array(repeating: rows.count, count: tokens.count))
+                if printed.last.map({ ".!?;:".contains($0) }) == true {
+                    rows.append(row)
+                    row = ""
+                }
+            }
+            if !row.isEmpty { rows.append(row); row = "" }
+        }
+        words = vocabulary
+        phrases = rows
+        phraseForWord = indices
+        wordRanges = ranges
+    }
+
+    var isEmpty: Bool { words.isEmpty }
+    var finished: Bool { !isEmpty && position == words.count }
+    var activeWord: NSRange? { position < wordRanges.count ? wordRanges[position] : nil }
+    var lines: [String] {
+        guard !words.isEmpty else { return [] }
+        let row = phraseForWord[min(position, words.count - 1)]
+        return Array(phrases[row..<min(row + 2, phrases.count)])
+    }
+
+    mutating func beginUtterance() {
+        positions = [position]
+        previousTranscript = []
+    }
+
+    mutating func follow(_ transcript: String) {
+        let incoming = Self.tokens(transcript)
+        guard incoming != previousTranscript else { return }
+        var shared = zip(incoming, previousTranscript).prefix(while: { $0.0 == $0.1 }).count
+        // Some recognizers discard the previous segment after a long silence.
+        if (shared == 0 || positions[shared] < position), position > positions[0], incoming.count >= 2,
+           words.dropFirst(position).starts(with: incoming.prefix(2)) {
+            beginUtterance()
+            shared = 0
+        }
+        // Re-evaluate the last shared word: new context may complete a two-word anchor.
+        let start = max(0, shared - 1)
+        positions.removeSubrange((start + 1)..<positions.count)
+        var cursor = positions[start]
+        for i in start..<incoming.count {
+            if cursor < words.count && incoming[i] == words[cursor] {
+                cursor += 1
+            } else if i + 1 < incoming.count && cursor + 2 < words.count {
+                // Allow a short omission, but require two adjacent words to reacquire.
+                let last = min(cursor + 5, words.count - 2)
+                if let anchor = ((cursor + 1)...last).first(where: {
+                    words[$0] == incoming[i] && words[$0 + 1] == incoming[i + 1]
+                }) {
+                    cursor = anchor + 1
+                }
+            }
+            positions.append(cursor)
+        }
+        position = max(position, cursor)
+        previousTranscript = incoming
+    }
+
+    private static func tokens(_ text: String) -> [String] {
+        let normalized = text.folding(options: [.caseInsensitive, .diacriticInsensitive],
+                                      locale: Locale(identifier: "en_US"))
+            .replacingOccurrences(of: "’", with: "")
+            .replacingOccurrences(of: "'", with: "")
+        return normalized.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
+    }
+}
