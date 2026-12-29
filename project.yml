@@ -9,13 +9,16 @@ settings:
     SUPPORTS_MACCATALYST: NO
     DEVELOPMENT_TEAM: 7296JZ5BZ4
     CODE_SIGN_STYLE: Automatic
-    CURRENT_PROJECT_VERSION: 2
+    CURRENT_PROJECT_VERSION: 3
     MARKETING_VERSION: "0.1"
 targets:
   Lensline:
     type: application
     platform: iOS
-    sources: [App]
+    sources: [App, Shared]
+    dependencies:
+      - target: LenslineIsland
+        embed: true
     settings:
       base:
         TARGETED_DEVICE_FAMILY: "1"
@@ -33,6 +36,25 @@ targets:
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         ITSAppUsesNonExemptEncryption: false
+        NSSupportsLiveActivities: true
+  LenslineIsland:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "16.2"
+    sources: [Island, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.darshangolchha.lensline.island
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+    info:
+      path: Island/Info.plist
+      properties:
+        CFBundleDisplayName: Lensline
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
   LenslineTests:
     type: bundle.unit-test
     platform: iOS

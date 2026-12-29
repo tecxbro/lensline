@@ -8,13 +8,18 @@
 
 /* Begin PBXBuildFile section */
 		04F6FE6DD052BE4065DCA876 /* ScriptFollower.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC16F8781A5FCD7377B87CBE /* ScriptFollower.swift */; };
+		18C56BAB373119652A86520D /* PromptCue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A551844375D7447317D0533 /* PromptCue.swift */; };
+		25FE58C5C4915A7139DDC7EB /* IslandSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00D27B2C5353FC8D7BB1F007 /* IslandSession.swift */; };
 		3B355458933F2150677D2DCA /* SpeechInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = E120FBDB0DD2AD2C2BF3EF0E /* SpeechInput.swift */; };
+		53777E06679AC730FCF030A3 /* PromptWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24060A59FBD3DB2D5B2D5CD8 /* PromptWidget.swift */; };
 		81A332E9B85F73B952500A6F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7F194FE6F5C52F35971E65D3 /* Assets.xcassets */; };
+		8825E51FF4B65D6BED9E9208 /* PromptCue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A551844375D7447317D0533 /* PromptCue.swift */; };
 		8CD0286808CA621BEB79A5AB /* PromptDisplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D4DA2052F4A39C99C4DEAC6 /* PromptDisplay.swift */; };
 		8F03D00B61041468D83FA7A3 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 86286451AF32F9B0A3E2043C /* PrivacyInfo.xcprivacy */; };
 		C5AD7858927B2F62BB0BB60B /* Take.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCE8B9FD7CBB3CFF2879DEE4 /* Take.swift */; };
 		D5D2DA10F466D032B7998E60 /* ScriptFollowerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67211D49216691C456E949AF /* ScriptFollowerTests.swift */; };
 		D715E07CBCAF34C974CFDFFD /* LenslineApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC0E24A078C24EBEFF76C92E /* LenslineApp.swift */; };
+		E29C0939825A0919B8462EE0 /* LenslineIsland.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AB2AFC02EF56276B49292C25 /* LenslineIsland.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -25,16 +30,42 @@
 			remoteGlobalIDString = 8590E0E99476B31CD21D50DC;
 			remoteInfo = Lensline;
 		};
+		55C49A4F17B3196BBFDDE30D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E44BD0E7BBACA062630799E1 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0C9A8517796EB9AA4DFF3EF6;
+			remoteInfo = LenslineIsland;
+		};
 /* End PBXContainerItemProxy section */
 
+/* Begin PBXCopyFilesBuildPhase section */
+		AB6AE3FA072F893DD1036E89 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				E29C0939825A0919B8462EE0 /* LenslineIsland.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		00D27B2C5353FC8D7BB1F007 /* IslandSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandSession.swift; sourceTree = "<group>"; };
+		24060A59FBD3DB2D5B2D5CD8 /* PromptWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptWidget.swift; sourceTree = "<group>"; };
 		2D4DA2052F4A39C99C4DEAC6 /* PromptDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptDisplay.swift; sourceTree = "<group>"; };
 		41B6BB001557E93B682F1714 /* LenslineTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = LenslineTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		4A551844375D7447317D0533 /* PromptCue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptCue.swift; sourceTree = "<group>"; };
 		67211D49216691C456E949AF /* ScriptFollowerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScriptFollowerTests.swift; sourceTree = "<group>"; };
 		7F194FE6F5C52F35971E65D3 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		86286451AF32F9B0A3E2043C /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		92AF9C6178052F1A4A80686A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		9316CD2879CD706534581806 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		959A7429B4890B5895BF7479 /* Lensline.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Lensline.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		AB2AFC02EF56276B49292C25 /* LenslineIsland.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = LenslineIsland.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		BCE8B9FD7CBB3CFF2879DEE4 /* Take.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Take.swift; sourceTree = "<group>"; };
 		DC16F8781A5FCD7377B87CBE /* ScriptFollower.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScriptFollower.swift; sourceTree = "<group>"; };
 		E120FBDB0DD2AD2C2BF3EF0E /* SpeechInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechInput.swift; sourceTree = "<group>"; };
@@ -42,13 +73,31 @@
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
+		1E15E5E70807E8184D70547D /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				4A551844375D7447317D0533 /* PromptCue.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
 		27B3FD55273C0C3419B759E8 /* Products */ = {
 			isa = PBXGroup;
 			children = (
 				959A7429B4890B5895BF7479 /* Lensline.app */,
+				AB2AFC02EF56276B49292C25 /* LenslineIsland.appex */,
 				41B6BB001557E93B682F1714 /* LenslineTests.xctest */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		30BDB97C1378608C7ECCA21D /* Island */ = {
+			isa = PBXGroup;
+			children = (
+				92AF9C6178052F1A4A80686A /* Info.plist */,
+				24060A59FBD3DB2D5B2D5CD8 /* PromptWidget.swift */,
+			);
+			path = Island;
 			sourceTree = "<group>";
 		};
 		55B7E69696BE27378931C0F4 /* App */ = {
@@ -56,6 +105,7 @@
 			children = (
 				7F194FE6F5C52F35971E65D3 /* Assets.xcassets */,
 				9316CD2879CD706534581806 /* Info.plist */,
+				00D27B2C5353FC8D7BB1F007 /* IslandSession.swift */,
 				EC0E24A078C24EBEFF76C92E /* LenslineApp.swift */,
 				86286451AF32F9B0A3E2043C /* PrivacyInfo.xcprivacy */,
 				2D4DA2052F4A39C99C4DEAC6 /* PromptDisplay.swift */,
@@ -78,6 +128,8 @@
 			isa = PBXGroup;
 			children = (
 				55B7E69696BE27378931C0F4 /* App */,
+				30BDB97C1378608C7ECCA21D /* Island */,
+				1E15E5E70807E8184D70547D /* Shared */,
 				A12942EBB2B5210F9186E9C1 /* Tests */,
 				27B3FD55273C0C3419B759E8 /* Products */,
 			);
@@ -86,6 +138,23 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		0C9A8517796EB9AA4DFF3EF6 /* LenslineIsland */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9D4FA29E7842AB7C79306595 /* Build configuration list for PBXNativeTarget "LenslineIsland" */;
+			buildPhases = (
+				D6BED7D990AA3F3FF74F4BD6 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = LenslineIsland;
+			packageProductDependencies = (
+			);
+			productName = LenslineIsland;
+			productReference = AB2AFC02EF56276B49292C25 /* LenslineIsland.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		26F9A0D910E2E1C582E84DD8 /* LenslineTests */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = F5DFF8A6558D8AEE7349466E /* Build configuration list for PBXNativeTarget "LenslineTests" */;
@@ -110,10 +179,12 @@
 			buildPhases = (
 				6A488B5EBDF78B39F19C79EC /* Sources */,
 				8947EF09A497F2A5EDA5FC81 /* Resources */,
+				AB6AE3FA072F893DD1036E89 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				04F0226CFE3D525BF1BA8DD4 /* PBXTargetDependency */,
 			);
 			name = Lensline;
 			packageProductDependencies = (
@@ -131,6 +202,10 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
+					0C9A8517796EB9AA4DFF3EF6 = {
+						DevelopmentTeam = 7296JZ5BZ4;
+						ProvisioningStyle = Automatic;
+					};
 					26F9A0D910E2E1C582E84DD8 = {
 						DevelopmentTeam = 7296JZ5BZ4;
 						ProvisioningStyle = Automatic;
@@ -156,6 +231,7 @@
 			projectRoot = "";
 			targets = (
 				8590E0E99476B31CD21D50DC /* Lensline */,
+				0C9A8517796EB9AA4DFF3EF6 /* LenslineIsland */,
 				26F9A0D910E2E1C582E84DD8 /* LenslineTests */,
 			);
 		};
@@ -186,7 +262,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				25FE58C5C4915A7139DDC7EB /* IslandSession.swift in Sources */,
 				D715E07CBCAF34C974CFDFFD /* LenslineApp.swift in Sources */,
+				18C56BAB373119652A86520D /* PromptCue.swift in Sources */,
 				8CD0286808CA621BEB79A5AB /* PromptDisplay.swift in Sources */,
 				04F6FE6DD052BE4065DCA876 /* ScriptFollower.swift in Sources */,
 				3B355458933F2150677D2DCA /* SpeechInput.swift in Sources */,
@@ -194,9 +272,23 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		D6BED7D990AA3F3FF74F4BD6 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8825E51FF4B65D6BED9E9208 /* PromptCue.swift in Sources */,
+				53777E06679AC730FCF030A3 /* PromptWidget.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		04F0226CFE3D525BF1BA8DD4 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 0C9A8517796EB9AA4DFF3EF6 /* LenslineIsland */;
+			targetProxy = 55C49A4F17B3196BBFDDE30D /* PBXContainerItemProxy */;
+		};
 		C1119705219C9D32878685AB /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 8590E0E99476B31CD21D50DC /* Lensline */;
@@ -240,7 +332,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = 7296JZ5BZ4;
 				ENABLE_NS_ASSERTIONS = NO;
@@ -264,6 +356,24 @@
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		06287635F1B20FB75AED52A5 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				INFOPLIST_FILE = Island/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.darshangolchha.lensline.island;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
 		};
@@ -352,7 +462,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = 7296JZ5BZ4;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -402,9 +512,36 @@
 			};
 			name = Release;
 		};
+		F4BF35A50843B8C78B100DD2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				INFOPLIST_FILE = Island/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.darshangolchha.lensline.island;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		9D4FA29E7842AB7C79306595 /* Build configuration list for PBXNativeTarget "LenslineIsland" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F4BF35A50843B8C78B100DD2 /* Debug */,
+				06287635F1B20FB75AED52A5 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		C94E82B48AA811C4882F16FE /* Build configuration list for PBXNativeTarget "Lensline" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

@@ -29,6 +29,11 @@ jobs:
           xcrun vtool -show-build "$app/Lensline"
           test "$(plutil -extract DTSDKName raw -o - "$app/Info.plist")" = "iphoneos$sdk"
           plutil -lint "$app/Info.plist" "$app/PrivacyInfo.xcprivacy"
+          island="$app/PlugIns/LenslineIsland.appex"
+          test -x "$island/LenslineIsland"
+          test "$(plutil -extract NSSupportsLiveActivities raw -o - "$app/Info.plist")" = true
+          test "$(plutil -extract NSExtension.NSExtensionPointIdentifier raw -o - "$island/Info.plist")" = com.apple.widgetkit-extension
+          test "$(plutil -extract CFBundleVersion raw -o - "$island/Info.plist")" = "$(plutil -extract CFBundleVersion raw -o - "$app/Info.plist")"
           mkdir Payload
           ditto "$app" Payload/Lensline.app
           ditto -c -k --norsrc --keepParent Payload Lensline-unsigned.ipa

@@ -46,6 +46,23 @@ struct ScriptFollower {
 
     var isEmpty: Bool { words.isEmpty }
     var finished: Bool { !isEmpty && position == words.count }
+    func cue(status: String? = nil) -> PromptCue {
+        guard !isEmpty else {
+            return PromptCue(spoken: "", remaining: "", preview: "", status: status)
+        }
+        // Keep the last spoken word visible until the first word on the new line arrives.
+        let row = phraseForWord[max(0, position - 1)]
+        let text = phrases[row] as NSString
+        let cut: Int
+        if position == 0 { cut = 0 }
+        else if !finished && phraseForWord[position] == row {
+            // One printed word may have multiple speech tokens (e.g. "on-device").
+            cut = wordRanges[position].location
+        } else { cut = text.length }
+        return PromptCue(spoken: text.substring(to: cut), remaining: text.substring(from: cut),
+                         preview: row + 1 < phrases.count ? phrases[row + 1] : "", status: status)
+    }
+
     var activeWord: NSRange? { position < wordRanges.count ? wordRanges[position] : nil }
     var lines: [String] {
         guard !words.isEmpty else { return [] }

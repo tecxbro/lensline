@@ -7,6 +7,7 @@ struct LenslineApp: App {
 
 struct ScriptScreen: View {
     @AppStorage("script") private var script = ""
+    @AppStorage("useIsland") private var useIsland = true
     @StateObject private var take = Take()
     @Environment(\.scenePhase) private var scenePhase
     @FocusState private var editing: Bool
@@ -42,14 +43,29 @@ struct ScriptScreen: View {
 
             if idle {
                 editor
+                if !editing {
+                    Picker("Display", selection: $useIsland) {
+                        Text("Dynamic Island").tag(true)
+                        Text("Picture in Picture").tag(false)
+                    }
+                    .pickerStyle(.segmented)
+                    .padding(.top, 10)
+                }
             } else {
                 VStack(spacing: 14) {
                     PromptPreview(display: take.display.layer)
                         .aspectRatio(768.0 / 216.0, contentMode: .fit)
                         .clipShape(RoundedRectangle(cornerRadius: 16))
                         .accessibilityLabel("Teleprompter preview")
-                    Text(take.phase == .preparing ? "Starting…" : "Open your camera app to record.")
-                        .foregroundStyle(.secondary)
+                    if take.phase == .island {
+                        Text("Hold the Dynamic Island for two lines.")
+                            .foregroundStyle(.secondary)
+                        Button("Switch to Picture in Picture") { take.switchToPiP() }
+                            .tint(accent)
+                    } else {
+                        Text(take.phase == .preparing ? "Starting…" : "Open your camera app to record.")
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .padding(.top, 12)
@@ -60,9 +76,10 @@ struct ScriptScreen: View {
             }
             Button {
                 editing = false
-                if idle { take.start(script) } else { take.stop() }
+                if idle { take.start(script, useIsland: useIsland) } else { take.stop() }
             } label: {
-                Label(idle ? "Start prompt" : "Stop", systemImage: idle ? "pip.enter" : "stop.fill")
+                Label(idle ? "Start prompt" : "Stop",
+                      systemImage: idle ? (useIsland ? "waveform" : "pip.enter") : "stop.fill")
                     .font(.headline)
                     .frame(maxWidth: .infinity, minHeight: 56)
                     .background(idle && empty ? Color(white: 0.18) : accent, in: Capsule())

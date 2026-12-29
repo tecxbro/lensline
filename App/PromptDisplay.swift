@@ -40,7 +40,7 @@ final class PromptDisplay {
 
     init() { layer.videoGravity = .resizeAspect }
 
-    func draw(lines: [String], activeWord: NSRange?, status: String?) -> Bool {
+    func draw(_ cue: PromptCue) -> Bool {
         var buffer: CVPixelBuffer?
         let attributes = [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary
         guard CVPixelBufferCreate(nil, width, height, kCVPixelFormatType_32BGRA, attributes, &buffer) == kCVReturnSuccess,
@@ -58,10 +58,11 @@ final class PromptDisplay {
         ctx.scaleBy(x: 1, y: -1)
         UIGraphicsPushContext(ctx)
         defer { UIGraphicsPopContext() }
-        let current = lines.first ?? ""
-        drawLine(current, y: 30, size: 54, weight: .semibold, color: .white, highlight: activeWord)
-        drawLine(status ?? lines.dropFirst().first ?? "", y: 120, size: 44, weight: .medium,
-                 color: status == nil ? UIColor(white: 0.72, alpha: 1) : .systemYellow)
+        drawLine(cue.line, y: 30, size: 54, weight: .semibold, color: .white,
+                 highlight: NSRange(location: 0, length: cue.spoken.utf16.count))
+        let previewColor = cue.atBreak ? UIColor.white : UIColor(white: 0.65, alpha: 1)
+        drawLine(cue.status ?? cue.preview, y: 120, size: 44, weight: .medium,
+                 color: cue.status == nil ? previewColor : .systemYellow)
         lastFrame = buffer
         return true
     }
@@ -74,8 +75,8 @@ final class PromptDisplay {
         let extent = string.size(withAttributes: [.font: font]).width
         let fitted = font.withSize(size * min(1, available / max(extent, 1)))
         let line = NSMutableAttributedString(string: text, attributes: [.font: fitted, .foregroundColor: color])
-        if let highlight {
-            line.addAttribute(.foregroundColor, value: UIColor(red: 0.66, green: 0.98, blue: 0.69, alpha: 1),
+        if let highlight, highlight.length > 0 {
+            line.addAttribute(.foregroundColor, value: UIColor(red: 0.32, green: 1, blue: 0.53, alpha: 1),
                               range: highlight)
         }
         line.draw(at: CGPoint(x: 28, y: y))

@@ -86,3 +86,53 @@ struct ScriptFollowerTests {
         #expect(script.activeWord == nil)
     }
 }
+
+extension ScriptFollowerTests {
+    @Test func cumulativeColorFollowsPartialSpeech() {
+        var script = ScriptFollower("Take a deep breath.\nLet’s go.")
+        #expect(script.cue().spoken.isEmpty)
+        #expect(script.cue().nextWord == "Take")
+        script.follow("take")
+        #expect(script.cue().spoken == "Take ")
+        #expect(script.cue().remaining == "a deep breath.")
+        script.follow("take a deep")
+        #expect(script.cue().spoken == "Take a deep ")
+        #expect(script.cue().lastWord == "deep")
+        #expect(script.cue().nextWord == "breath.")
+        let before = script.cue()
+        script.follow("take")
+        #expect(script.cue() == before)
+    }
+
+    @Test func lineBreakRetainsLastSpokenWord() {
+        var script = ScriptFollower("Take a breath.\nLet’s go.")
+        script.follow("take a breath")
+        #expect(script.cue().atBreak)
+        #expect(script.cue().spoken == "Take a breath.")
+        #expect(script.cue().nextWord == "Let’s")
+        script.follow("take a breath lets")
+        #expect(script.cue().lastWord == "Let’s")
+        #expect(script.cue().remaining == "go.")
+        script.follow("take a breath lets go")
+        #expect(script.cue().spoken == "Let’s go.")
+        #expect(script.cue().nextWord.isEmpty)
+        #expect(script.cue(status: "Mic unavailable").status == "Mic unavailable")
+    }
+
+    @Test func doNotAdvanceColorHalfwayThroughOnePrintedWord() {
+        var script = ScriptFollower("Try on-device speech.")
+        script.follow("try on")
+        #expect(script.cue().spoken == "Try ")
+        script.follow("try on device")
+        #expect(script.cue().spoken == "Try on-device ")
+    }
+
+    @Test func islandPayloadIsBounded() throws {
+        let long = String(repeating: "café", count: 1600)
+        let cue = ScriptFollower(long + "\n" + long).cue().compactPayload
+        let bytes = try JSONEncoder().encode(cue)
+        #expect(bytes.count < 4096)
+        #expect(cue.remaining.hasSuffix("…"))
+        #expect(try JSONDecoder().decode(PromptCue.self, from: bytes) == cue)
+    }
+}
