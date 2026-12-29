@@ -24,6 +24,13 @@ struct ScriptScreen: View {
                     .accessibilityHidden(true)
                 Text("Lensline").font(.title3.bold())
                 Spacer()
+#if arch(wasm32)
+                if idle && empty {
+                    Button("Use sample") {
+                        script = "Ready set.\nHere we go.\nLook into the lens.\nTell your story."
+                    }
+                }
+#else
                 if editing {
                     Button("Done") { editing = false }
                         .frame(minHeight: 44)
@@ -34,6 +41,7 @@ struct ScriptScreen: View {
                     .buttonStyle(.borderless)
                     .frame(minHeight: 44)
                 }
+#endif
             }
             .tint(accent)
             .frame(minHeight: 48)
@@ -44,12 +52,16 @@ struct ScriptScreen: View {
                 editor
             } else {
                 VStack(spacing: 14) {
+#if arch(wasm32)
+                    PromptPreview(take: take, accent: accent)
+#else
                     PromptPreview(display: take.display.layer)
                         .aspectRatio(768.0 / 216.0, contentMode: .fit)
                         .clipShape(RoundedRectangle(cornerRadius: 16))
                         .accessibilityLabel("Teleprompter preview")
                     Text(take.phase == .preparing ? "Starting…" : "Open your camera app to record.")
                         .foregroundStyle(.secondary)
+#endif
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .padding(.top, 12)
@@ -75,10 +87,12 @@ struct ScriptScreen: View {
         .padding(.horizontal, 20)
         .background(Color(red: 0.056, green: 0.064, blue: 0.072).ignoresSafeArea())
         .preferredColorScheme(.dark)
+#if !arch(wasm32)
         .onChange(of: scenePhase) { phase in
             if phase == .active { take.becameActive() }
             if phase == .background { take.enteredBackground() }
         }
+#endif
     }
 
     private var editor: some View {

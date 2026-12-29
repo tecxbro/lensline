@@ -1,3 +1,53 @@
+#if arch(wasm32)
+import SwiftUI
+
+// The WebAssembly preview has no microphone or AVKit window. Feed partial
+// transcripts into the same follower used by the on-device recognizer.
+final class Take: ObservableObject {
+    enum Phase { case idle, prompting }
+    @Published private(set) var phase: Phase = .idle
+    @Published private(set) var message: String?
+    @Published private(set) var script = ScriptFollower("")
+    @Published var transcript = ""
+
+    func start(_ text: String) {
+        script = ScriptFollower(text)
+        guard !script.isEmpty else { message = "Enter a script with a few words."; return }
+        message = nil
+        transcript = ""
+        phase = .prompting
+    }
+
+    func stop() {
+        message = nil
+        phase = .idle
+    }
+
+    func match() {
+        let previous = script.position
+        script.follow(transcript)
+        message = previous == script.position ? "No new words matched. Try the next word." : nil
+    }
+
+    func readNext() {
+        guard let word = nextWord else { return }
+        script.beginUtterance()
+        transcript = word
+        match()
+    }
+
+    var line: String { script.lines.first ?? "" }
+
+    var highlight: Range<String.Index>? {
+        guard let active = script.activeWord else { return nil }
+        return Range(active, in: line)
+    }
+
+    var nextWord: String? {
+        highlight.map { String(line[$0]) }
+    }
+}
+#else
 import AVKit
 import SwiftUI
 
@@ -162,3 +212,4 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
     func pictureInPictureController(_ pip: AVPictureInPictureController, skipByInterval interval: CMTime,
                                     completion: @escaping () -> Void) { completion() }
 }
+#endif

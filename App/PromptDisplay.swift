@@ -1,3 +1,73 @@
+#if arch(wasm32)
+import SwiftUI
+
+struct PromptPreview: View {
+    @ObservedObject var take: Take
+    let accent: Color
+
+    private var currentLine: Text {
+        let line = take.line
+        guard let range = take.highlight else { return Text(line) }
+        return Text(String(line[..<range.lowerBound]))
+            + Text(String(line[range])).foregroundColor(accent)
+            + Text(String(line[range.upperBound...]))
+    }
+
+    var body: some View {
+        GeometryReader { bounds in
+            ScrollView {
+                if bounds.size.width > 540 && bounds.size.height < 420 {
+                    HStack(alignment: .top, spacing: 16) {
+                        prompt.frame(width: bounds.size.width * 0.42)
+                        input
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 16) {
+                        prompt
+                        input
+                    }
+                }
+            }
+        }
+    }
+
+    private var prompt: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            currentLine.font(.title2.bold())
+            if take.script.finished {
+                Text("End of script").foregroundStyle(accent)
+            } else {
+                Text(take.script.lines.dropFirst().first ?? "").foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 90, alignment: .leading)
+        .padding(16)
+        .background(Color(white: 0.10), in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    @ViewBuilder private var input: some View {
+        if !take.script.finished {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Simulated speech").font(.headline)
+                Text("Type a transcript or tap Read next word to step through the script.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                TextField("Type what you said", text: $take.transcript)
+                    .textFieldStyle(.roundedBorder)
+                    .padding(6)
+                    .background(Color(white: 0.13), in: RoundedRectangle(cornerRadius: 10))
+                    .onSubmit { take.match() }
+                HStack(spacing: 12) {
+                    Button("Match") { take.match() }.disabled(take.transcript.isEmpty)
+                    Button("Read next word") { take.readNext() }
+                }
+                .buttonStyle(.bordered)
+                .tint(accent)
+            }
+        }
+    }
+}
+#else
 import AVFoundation
 import SwiftUI
 import UIKit
@@ -108,3 +178,4 @@ final class PromptDisplay {
 
     func clear() { lastFrame = nil; layer.flushAndRemoveImage() }
 }
+#endif

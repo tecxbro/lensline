@@ -1,3 +1,4 @@
+#if !arch(wasm32)
 import AVFoundation
 import Foundation
 import Speech
@@ -189,3 +190,4 @@ final class SpeechInput {
         }
     }
 }
+#endif
