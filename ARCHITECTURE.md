@@ -1,6 +1,6 @@
 # Lensline architecture
 
-The app owns one take. The widget renders a copy of the current cue. Blackmagic owns its camera, session, and recording. Lensline never opens the camera or receives Blackmagic's audio track.
+The app owns one take. The widget renders a copy of the current cue. Blackmagic owns its camera, session, and recording. Lensline never opens the camera. It can consume the live monitoring stream when explicitly selected in Blackmagic. It cannot inspect the saved clip.
 
 ```mermaid
 flowchart LR
@@ -14,6 +14,10 @@ flowchart LR
     Cue --> Session[IslandSession]
     Session --> Widget[WidgetKit extension]
     Camera[Blackmagic Camera] --> Clip[Saved clip]
+    Camera -->|Lensline Local| Receiver[SRT on loopback]
+    Receiver --> Demux[MPEG-TS audio extraction]
+    Demux --> Decoder[AAC to mono PCM]
+    Decoder --> Speech
 ```
 
 ## Ownership
@@ -22,13 +26,25 @@ flowchart LR
 | --- | --- |
 | [LenslineApp.swift](App/LenslineApp.swift) | SwiftUI editor, preferences, scene transitions and take details |
 | [Take.swift](App/Take.swift) | Main actor that owns start, stop, pause, recovery callbacks and display selection |
+| [BlackmagicSetup.swift](App/BlackmagicSetup.swift) | Exports a single local streaming preset through Files |
+| [CameraStream.swift](App/CameraStream.swift) | Local SRT socket lifecycle, reconnection and bounded event delivery |
+| [TransportAudio.swift](App/TransportAudio.swift) | Incremental MPEG-TS parsing, program and AAC selection, ADTS frame reassembly |
+| [CameraAudioDecoder.swift](App/CameraAudioDecoder.swift) | AAC-LC to mono PCM using AVAudioConverter |
 | [SpeechInput.swift](App/SpeechInput.swift) | Permissions, audio route, input tap, recognizer, session notifications and buffer health |
 | [ScriptFollower.swift](App/ScriptFollower.swift) | Text alignment, printed word ranges and retry policy |
 | [PromptCue.swift](Shared/PromptCue.swift) | Shared value with spoken text, remaining text, preview and status |
 | [IslandSession.swift](App/IslandSession.swift) and [PromptWidget.swift](Island/PromptWidget.swift) | Local Live Activity updates, cancellation and compact, minimal, expanded and Lock Screen presentations |
 | [PromptDisplay.swift](App/PromptDisplay.swift) and [PiPStartup.swift](App/PiPStartup.swift) | Video frames, display readiness and bounded PiP startup |
 
-## A take
+## Blackmagic mode
+
+Build 7 defaults to a mixable playback session and a PiP display. It skips microphone authorization, route changes and input taps. The receiver binds only to IPv4 loopback port 19873. Its worker serializes acceptance and reads, waits up to 100 ms between cancellation checks when idle, and starts with a fresh demuxer and decoder on each connection. The local stream is unencrypted and has no authentication. Other local processes could attempt to send data. Start the receiver before turning on streaming and turn streaming off before stopping Lensline.
+
+The receiver discards video and selects the first AAC track in the first program. A format change resets the converter. The async event queue retains up to 16 recent events so the app cannot accumulate an unbounded audio backlog. The first decoded PCM buffer starts the speech task. A change of sample rate rotates the request. Stream loss cancels recognition and holds the current cue. Pausing drops audio before recognition. Stop cancels the consumer and signals the worker to close its sockets. The receiver never tries to activate a microphone as a fallback.
+
+The same matcher and PiP renderer serve both modes. The stream path depends on iOS continuing PiP execution. No background processing entitlement is assumed from a Live Activity.
+
+## Microphone mode
 
 1. Start moves from idle to preparing. After permissions, Lensline activates a mixable play-and-record session. Automatic leaves route selection to iOS. The optional iPhone preference requests the built-in input once in the foreground, allows up to one second for the change and verifies the actual port. It fails if iOS supplies a different input.
 2. The engine checks the input and output formats before installing a tap. The tap sends buffers to the current speech request through a locked reference. The recognizer requires on-device US English. A generation identifier rejects late callbacks. When a task ends, Lensline can rotate the speech request without restarting the engine.
@@ -38,7 +54,7 @@ flowchart LR
 
 ## Failure handling
 
-A stopped engine or three seconds without audio buffers holds the cue. Transient failures get up to three engine retries after 0.35, 0.8 and 1.6 seconds, checked on the next tick. A compatible input returning can rearm exhausted retries. A system interruption cancels those retries. Lensline waits for a resume recommendation or foreground return. If paused, reactivation waits for Play. A PiP pause stops listening and leaves the audio category alone. No retry requests the preferred mic again.
+In Microphone mode, a stopped engine or three seconds without audio buffers holds the cue. Transient failures get up to three engine retries after 0.35, 0.8 and 1.6 seconds, checked on the next tick. A compatible input returning can rearm exhausted retries. A system interruption cancels those retries. Lensline waits for a resume recommendation or foreground return. If paused, reactivation waits for Play. A PiP pause stops listening and leaves the audio category alone. No retry requests the preferred mic again.
 
 PiP uses a sample buffer display layer with a live time range. A rendered layer, active foreground and stable eligibility are required before a start request. One silent rejection can be retried. The controller gets about six seconds to open. A renderer flush can resend the current frame without changing the script. iOS can suspend or close the window independently of microphone access.
 
@@ -68,10 +84,12 @@ On 2026-12-29 the reported build 5 failure was loss of tracking in Blackmagic wi
 
 ## Blackmagic audio stream experiment
 
-Research on 2026-12-29 identified a way to avoid a second microphone request. This is a proposal only. [Build 6 passed 20 simulator tests](https://github.com/tecxbro/lensline/actions/runs/52479444359) and uses the microphone path described above.
+Research on 2026-12-29 identified a way to avoid a second microphone request. This was a proposal in build 6 and is experimental in [build 7](https://github.com/tecxbro/lensline/actions/runs/52482440052). [Build 6 passed 20 simulator tests](https://github.com/tecxbro/lensline/actions/runs/52479444359) and uses the microphone path described above.
 
 **Existing example.** [Blackmagic Camera](https://www.blackmagicdesign.com/products/blackmagiccamera/techspecs) supports importing stream settings. Its [iOS release notes](https://apps.apple.com/us/app/blackmagic-camera/id6449580241) describe custom RTMP and SRT servers. The [bmonitor beta](https://github.com/dantearaujo/bmonitor#what-it-does) receives Blackmagic's camera feed over local Wi-Fi while the iPhone keeps the original clip. Its script follows that feed's audio on a Mac. The author reports about 0.3 seconds of monitoring delay on limited hardware. Recognition adds its own delay. This is evidence for a separate receiver only.
 
-**Proposed iPhone experiment.** Keep Blackmagic as the only microphone client. First check whether it accepts a custom SRT destination on the [same phone](https://developer.apple.com/documentation/network/ipv4address/loopback). Bind only to loopback, with no external endpoint. Start Lensline's video PiP with a mixable playback session. Keep the Blackmagic stream local, discard video, decode its audio to PCM and feed [Apple Speech](https://developer.apple.com/documentation/speech/sfspeechaudiobufferrecognitionrequest) with on-device recognition required. Reuse the matcher and renderer. On loss of input hold the cue. Do not acquire a microphone, record the stream, or advance on a timer.
+**Implementation.** The XML follows the [bmonitor preset format](https://github.com/dantearaujo/bmonitor/blob/main/Sources/MonitorCore/CameraAPI.swift#L72-L97) with a [loopback](https://developer.apple.com/documentation/network/ipv4address/loopback) address and a dedicated port. The app uses Haivision SRT and [Apple Speech](https://developer.apple.com/documentation/speech/sfspeechaudiobufferrecognitionrequest). It needs no bmonitor installation, remote control, or HTTP server.
+
+**Development checks on 2026-12-29.** Using the same Swift receiver, parser and decoder on macOS with SRT 1.5.7, two consecutive 1080p30 HEVC test streams carried 48 and 44.1 kHz stereo AAC. The receiver observed 160 and 148 nonzero PCM buffers respectively. The test process bound only to 127.0.0.1. These synthetic signals validate the audio path up to decoded samples. They say nothing about the camera app accepting the destination, iOS suspension, transcription accuracy or the saved clip.
 
 **Conditions for proceeding.** Confirm that the phone can receive the stream while Blackmagic is foreground, that audio keeps arriving after Record, that the original clip retains the selected input and recording settings, and that pauses and restarts track speech with usable latency. Measure heat and battery impact. Reject this approach if the stream replaces local recording, causes a route change, or stops in the background. Island-only execution needs separate validation. A Live Activity by itself does not run the app's receiver.
