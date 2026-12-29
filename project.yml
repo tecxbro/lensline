@@ -1,4 +1,5 @@
 name: Lensline
+fileGroups: [README.md, ARCHITECTURE.md]
 options:
   deploymentTarget:
     iOS: "16.0"

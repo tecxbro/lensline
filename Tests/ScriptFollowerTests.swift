@@ -205,7 +205,7 @@ extension ScriptFollowerTests {
         #expect(!recovery.blocked)
         #expect(recovery.needsActivation)
         recovery.schedule(at: 2)
-        #expect(!recovery.retryDue(at: 5))
+        #expect(recovery.retryDue(at: 5) == false)
         recovery.activated()
         #expect(!recovery.needsActivation)
     }
@@ -214,14 +214,14 @@ extension ScriptFollowerTests {
         var recovery = InputRecovery()
         for time in [0.0, 3, 6] {
             recovery.schedule(at: time)
-            #expect(recovery.retryDue(at: time + 2))
+            #expect(recovery.retryDue(at: time + 2) == true)
         }
         recovery.schedule(at: 10)
         #expect(recovery.deadline == nil)
         recovery.inputReturned(at: 15)
-        #expect(!recovery.retryDue(at: 15))
-        #expect(recovery.retryDue(at: 16))
-        #expect(!recovery.retryDue(at: 17))
+        #expect(recovery.retryDue(at: 15) == false)
+        #expect(recovery.retryDue(at: 16) == true)
+        #expect(recovery.retryDue(at: 17) == false)
     }
 
     @Test func compactIslandUsesBothSidesWithoutAdvancing() {

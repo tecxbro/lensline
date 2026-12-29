@@ -56,12 +56,14 @@
 
 /* Begin PBXFileReference section */
 		00D27B2C5353FC8D7BB1F007 /* IslandSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IslandSession.swift; sourceTree = "<group>"; };
+		06F433C1F831D2FFCCED7D31 /* ARCHITECTURE.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = ARCHITECTURE.md; sourceTree = "<group>"; };
 		24060A59FBD3DB2D5B2D5CD8 /* PromptWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptWidget.swift; sourceTree = "<group>"; };
 		2D4DA2052F4A39C99C4DEAC6 /* PromptDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptDisplay.swift; sourceTree = "<group>"; };
 		41B6BB001557E93B682F1714 /* LenslineTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = LenslineTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		4A551844375D7447317D0533 /* PromptCue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptCue.swift; sourceTree = "<group>"; };
 		67211D49216691C456E949AF /* ScriptFollowerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScriptFollowerTests.swift; sourceTree = "<group>"; };
 		7F194FE6F5C52F35971E65D3 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		800F23F22878076B329EC062 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 		86286451AF32F9B0A3E2043C /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		92AF9C6178052F1A4A80686A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		9316CD2879CD706534581806 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
@@ -130,6 +132,8 @@
 		A4409295BA0E7BF0F543AA72 = {
 			isa = PBXGroup;
 			children = (
+				06F433C1F831D2FFCCED7D31 /* ARCHITECTURE.md */,
+				800F23F22878076B329EC062 /* README.md */,
 				55B7E69696BE27378931C0F4 /* App */,
 				30BDB97C1378608C7ECCA21D /* Island */,
 				1E15E5E70807E8184D70547D /* Shared */,
