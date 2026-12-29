@@ -1,6 +1,10 @@
 import AVKit
 import SwiftUI
 
+enum PromptSource: String {
+    case microphone, blackmagic, recorder
+}
+
 @MainActor
 final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPictureControllerDelegate,
                   @preconcurrency AVPictureInPictureSampleBufferPlaybackDelegate {
@@ -54,7 +58,9 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
 
     func clearMessage() { message = nil }
 
-    func start(_ text: String, useIsland: Bool, preferPhone: Bool, cameraStream: Bool, recordHere: Bool = false, resume: Bool = false) {
+    func start(_ text: String, source: PromptSource, useIsland: Bool, preferPhone: Bool, resume: Bool = false) {
+        let cameraStream = source == .blackmagic
+        let recordHere = source == .recorder
         guard phase == .idle else { return }
         if !resume || resumableText != text { script = ScriptFollower(text) }
         sourceText = text
@@ -71,6 +77,8 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
         lastMatch = nil
         lastResult = nil
         streamStatus = nil
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
+        log("Build \(build) · iOS \(UIDevice.current.systemVersion)")
         log(recordHere ? "Front camera · local movie" : cameraStream ? "Blackmagic · no mic requested" : (preferPhone ? "Requested iPhone mic" : "Automatic input"))
         speech.onStreamStatus = { [weak self] status in
             guard let self, self.streamStatus != status else { return }
@@ -84,10 +92,12 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
         speech.onNewUtterance = { [weak self] in self?.script.beginUtterance() }
         speech.onTranscript = { [weak self] transcript in
             guard let self, !self.paused, self.phase != .saving else { return }
+            if self.lastResult == nil { self.log("First speech result") }
             self.lastResult = ProcessInfo.processInfo.systemUptime
             let old = self.script.position
             self.script.follow(transcript)
             if old != self.script.position {
+                if self.lastMatch == nil { self.log("First script match") }
                 self.lastMatch = self.lastResult
                 if self.background && !self.advancedInBackground {
                     self.advancedInBackground = true
@@ -238,15 +248,21 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
                 if backgroundID != .invalid { UIApplication.shared.endBackgroundTask(backgroundID) }
                 self.clip = url
                 self.phase = .idle
-                let result = url == nil ? "No movie saved." : "Saved in Files → On My iPhone → Lensline."
+                let result: String
+                if let url {
+                    result = url.deletingLastPathComponent().standardizedFileURL.path == URL.documentsDirectory.standardizedFileURL.path
+                        ? "Saved in Files → On My iPhone → Lensline."
+                        : "Temporary movie. Share it now to save a copy."
+                } else { result = "No movie saved." }
                 self.log(result)
                 self.message = [reason, result].compactMap { $0 }.joined(separator: " ")
             }
         } else {
+            let verifyCamera = speech.cameraLinkActive
             speech.stop()
             log("Stopped")
             phase = .idle
-            message = reason
+            message = verifyCamera ? "Check that Live Stream is off in Blackmagic." : reason
         }
         inputName = nil
         display.clear()
@@ -273,8 +289,8 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
         leftAt = ProcessInfo.processInfo.systemUptime
         advancedInBackground = false
         log("Left Lensline")
-        if phase == .floating { speech.setBackground(true) }
-        if phase == .preparing && !openingWindow && controller == nil {
+        if phase == .floating || phase == .island { speech.setBackground(true) }
+        if phase == .preparing && !openingWindow {
             stop("Wait for the prompt to open before switching apps.", savePlace: true)
         }
     }
@@ -353,7 +369,7 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
         paused = !playing
         log(playing ? "PiP requested play" : "PiP requested pause")
         busy = false
-        message = nil
+        message = streamStatus
         speech.setPaused(paused)
         render()
         pip.invalidatePlaybackState()

@@ -34,7 +34,7 @@ struct MovieTimeline {
 }
 
 /// Session operations, output delegates and writer inputs share one serial queue.
-/// The preview is attached only after configuration and before capture starts.
+/// SwiftUI attaches the preview only after configuration.
 final class LocalRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate,
                            AVCaptureAudioDataOutputSampleBufferDelegate, @unchecked Sendable {
     let session = AVCaptureSession()
@@ -47,9 +47,11 @@ final class LocalRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     private var timeline = MovieTimeline()
     private var ending = false
     private var failed = false
+    private var wroteAudio = false
+    private var wroteVideo = false
     private let receive: (CMSampleBuffer) -> Void
     private let problem: @MainActor (String) -> Void
-    private let url = URL.documentsDirectory.appendingPathComponent("Lensline-\(UUID().uuidString).mov")
+    private let url = FileManager.default.temporaryDirectory.appendingPathComponent("Lensline-\(UUID().uuidString).mov")
 
     init(receive: @escaping (CMSampleBuffer) -> Void, problem: @escaping @MainActor (String) -> Void) {
         self.receive = receive
@@ -136,25 +138,35 @@ final class LocalRecorder: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
             if !isVideo { fail("Audio couldn’t be saved in time.") }
             return
         }
-        if !track.append(sample) { fail("Couldn’t write movie data.") }
+        guard track.append(sample) else { fail("Couldn’t write movie data."); return }
+        if isVideo { wroteVideo = true } else { wroteAudio = true }
     }
 
     func finish() async -> URL? {
-        await withCheckedContinuation { continuation in
+        let completed: Bool = await withCheckedContinuation { continuation in
             queue.async {
                 self.ending = true
                 self.session.stopRunning()
-                guard let movie = self.writer, movie.status == .writing, self.timeline.hasAudio else {
+                guard let movie = self.writer, movie.status == .writing, self.wroteVideo, self.wroteAudio else {
                     if self.writer?.status == .writing { self.writer?.cancelWriting() }
-                    continuation.resume(returning: nil)
+                    continuation.resume(returning: false)
                     return
                 }
                 self.videoTrack?.markAsFinished()
                 self.audioTrack?.markAsFinished()
                 movie.finishWriting {
-                    continuation.resume(returning: movie.status == .completed ? self.url : nil)
+                    continuation.resume(returning: movie.status == .completed)
                 }
             }
+        }
+        guard completed else { return nil }
+        let destination = URL.documentsDirectory.appendingPathComponent(url.lastPathComponent)
+        do {
+            try FileManager.default.moveItem(at: url, to: destination)
+            return destination
+        } catch {
+            // A completed movie is still shareable if moving it into Files fails.
+            return url
         }
     }
 }

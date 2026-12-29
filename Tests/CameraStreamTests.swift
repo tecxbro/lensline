@@ -1,3 +1,4 @@
+import CoreMedia
 import Foundation
 import Testing
 @testable import Lensline
@@ -32,6 +33,9 @@ private final class CameraFixture {
     var recording = false
     var installed = false
     var incorrectSelection = false
+    var changeFormat = false
+    var ignoreRestore = false
+    var ignoreStop = false
     var writes: [String] = []
 
     func send(_ path: String, _ body: Data?) async throws -> Data {
@@ -43,12 +47,12 @@ private final class CameraFixture {
                 installed = true
             case "livestreams/0/activePlatform":
                 let text = String(decoding: body, as: UTF8.self)
-                if text.contains("Previous") { active = text }
+                if text.contains("Previous") { if !ignoreRestore { active = text } }
                 else if !incorrectSelection {
                     active = #"{"platform":"Lensline Local SRT","server":"This iPhone","quality":"Lensline","url":"\#(url)"}"#
                 }
             case "livestreams/0/start": status = "Streaming"
-            case "livestreams/0/stop": status = "Idle"
+            case "livestreams/0/stop": if !ignoreStop { status = "Idle" }
             default: Issue.record("Unexpected write")
             }
             return Data()
@@ -58,7 +62,9 @@ private final class CameraFixture {
         case "access/status": response = #"{"availability":"control-and-monitor"}"#
         case "transports/0/record": response = #"{"recording":\#(recording)}"#
         case "livestreams/0": response = #"{"status":"\#(status)"}"#
-        case "system/videoFormat": response = #"{"name":"1920x1080p30"}"#
+        case "system/videoFormat":
+            if changeFormat && status == "Streaming" { return Data(#"{"name":"3840x2160p60"}"#.utf8) }
+            response = #"{"name":"1920x1080p30"}"#
         case "audio/channel/0/input": response = #"{"input":"USB"}"#
         case "livestreams/0/activePlatform": response = active
         case "livestreams/0/available": response = #"{"available":true}"#
@@ -118,9 +124,31 @@ extension CameraStreamTests {
     }
 }
 
-import CoreMedia
-
 extension CameraStreamTests {
+    @MainActor @Test func rejectsCameraFormatChangeAndRestoresPlatform() async throws {
+        let camera = CameraFixture()
+        camera.changeFormat = true
+        let previous = camera.active
+        let control = CameraControl(log: { _ in }, transport: camera.send)
+        do { try await control.start(); Issue.record("Format changed") }
+        catch let error as PromptError { #expect(error.message == "Check camera settings") }
+        let restored = await control.finish()
+        #expect(restored && camera.active == previous && camera.status == "Idle")
+    }
+
+    @MainActor @Test func verifiesActualStopAndRestoreAfterAcknowledgement() async throws {
+        for ignoreStop in [false, true] {
+            let camera = CameraFixture()
+            camera.ignoreStop = ignoreStop
+            camera.ignoreRestore = !ignoreStop
+            let control = CameraControl(log: { _ in }, transport: camera.send)
+            try await control.start()
+            let clean = await control.finish()
+            #expect(!clean)
+            if ignoreStop { #expect(camera.writes.last == "livestreams/0/stop") }
+        }
+    }
+
     @Test func movieNeedsBothTracksOnTheSameTimeline() {
         var timeline = MovieTimeline()
         let start = CMTime(value: 30, timescale: 30)

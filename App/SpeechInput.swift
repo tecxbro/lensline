@@ -80,6 +80,7 @@ final class SpeechInput {
     private var connected = false
     private var background = false
     private var allowStreamAudio = false
+    var cameraLinkActive: Bool { camera != nil && bridge != nil }
     private var cameraRate: Double = 0
     private var cameraRetryAt = 0.0
     var onStreamStatus: ((String?) -> Void)?
@@ -132,6 +133,7 @@ final class SpeechInput {
         monitoring = true
         previousSignal = nil
         cameraRetryAt = 0
+        cameraRate = 0
         let stream = CameraStream()
         camera = stream
         onStreamStatus?("Open Blackmagic Camera")
@@ -147,14 +149,14 @@ final class SpeechInput {
                 case .connected:
                     self.connected = true
                     self.onEvent?("Local stream connected")
-                    self.resetStream("Waiting for audio")
+                    if self.allowStreamAudio { self.resetStream("Waiting for audio") }
                 case .disconnected:
                     self.connected = false
                     self.onEvent?("Stream disconnected")
-                    self.resetStream("Stream disconnected")
+                    if self.allowStreamAudio { self.resetStream("Stream disconnected") }
                 case .invalidAudio:
                     self.onEvent?("AAC decoding failed")
-                    self.resetStream("Check audio format")
+                    if self.allowStreamAudio { self.resetStream("Check audio format") }
                 case .failure(let message):
                     self.onEvent?(message)
                     self.onStreamFailure?(message)
@@ -174,6 +176,7 @@ final class SpeechInput {
 
     private func beginHandoffIfReady() {
         guard background, listening, let camera, bridge == nil else { return }
+        listening = false // One handoff per Start, including after cleanup or failure.
         let id = sessionID
         let control = CameraControl { [weak self] event in
             if self?.sessionID == id { self?.onEvent?(event) }
@@ -198,11 +201,14 @@ final class SpeechInput {
                 self.onStreamStatus?(self.connected ? "Waiting for audio" : "Starting stream…")
                 var recorded = false
                 var failures = 0
-                for tick in 1...Int.max {
+                var missingSince: TimeInterval?
+                while true {
                     try await Task.sleep(nanoseconds: 750_000_000)
-                    if tick == 16 && self.cameraRate == 0 && !self.paused && !recorded {
-                        throw PromptError("No camera audio")
-                    }
+                    if self.cameraRate == 0 && !self.paused && !recorded {
+                        let now = ProcessInfo.processInfo.systemUptime
+                        if let missingSince, now - missingSince > 12 { throw PromptError("No camera audio") }
+                        if missingSince == nil { missingSince = now }
+                    } else { missingSince = nil }
                     do {
                         let recording = try await control.isRecording()
                         try Task.checkCancellation()
@@ -233,10 +239,10 @@ final class SpeechInput {
             }
             if self.camera === camera {
                 self.allowStreamAudio = false
-                self.resetStream(status)
-                camera.stop()
+                self.resetStream("Closing camera link…")
             }
             let clean = await Task { await control.finish() }.value
+            camera.stop()
             if self.sessionID == id {
                 let result = clean ? status : "Check Live Stream"
                 self.onEvent?(clean ? "Camera link closed" : "Verify Live Stream is off and check platform")
@@ -463,7 +469,10 @@ final class SpeechInput {
             }
             observe(AVAudioSession.resumptionRecommendationNotification) { input, note in
                 let context = note.userInfo?[AVAudioSession.resumptionContextKey] as? AVAudioSession.ResumptionContext
-                if context?.recommendation == .shouldResume { input.resumeIfInterrupted() }
+                if context?.recommendation == .shouldResume {
+                    input.onEvent?("iOS recommends resume")
+                    input.resumeIfInterrupted()
+                }
             }
         } else {
             observe(AVAudioSession.interruptionNotification) { input, note in
@@ -516,6 +525,10 @@ final class SpeechInput {
     func checkInput() {
         guard monitoring, !paused else { return }
         if local {
+            if heartbeat?.hasAudio == true && !available {
+                available = true
+                onEvent?("Camera audio buffers arriving")
+            }
             if heartbeat?.stalled == true { onStreamFailure?("Camera audio stopped.") }
             return
         }
@@ -578,6 +591,7 @@ final class SpeechInput {
     }
 
     private func restart() {
+        // A competing recorder may now own input. Recover only in Lensline.
         guard !background else { onAvailability?(false); return }
         guard !recovery.blocked else { return }
         do {
@@ -609,6 +623,7 @@ final class SpeechInput {
     func stop() {
         sessionID = UUID()
         bridge?.cancel()
+        cameraRate = 0
         background = false
         listening = false
         connected = false

@@ -93,7 +93,7 @@ final class CameraControl {
     private struct Available: Decodable { let available: Bool }
     private struct Video: Decodable { let name: String }
     private struct Input: Decodable { let input: String }
-    private struct Platform: Decodable {
+    private struct Platform: Decodable, Equatable {
         let platform, server, quality: String
         let url, key, passphrase: String?
     }
@@ -155,6 +155,9 @@ final class CameraControl {
         if previousConfig.platform != platform {
             let selection = try JSONEncoder().encode(["platform": platform, "server": "This iPhone", "quality": "Lensline"])
             try await requireIdle()
+            guard try await read(Platform.self, active) == previousConfig else {
+                throw PromptError("Platform changed")
+            }
             try Task.checkCancellation()
             original = previous
             selected = true
@@ -190,8 +193,11 @@ final class CameraControl {
                 _ = try await send("livestreams/0/stop", Data())
             }
             try await requireIdle()
-            if let original, try await ownsDestination() {
+            if let original {
+                guard try await ownsDestination() else { return false }
+                let expected = try JSONDecoder().decode(Platform.self, from: original)
                 _ = try await send(active, original)
+                guard try await read(Platform.self, active) == expected else { return false }
                 log("Previous platform restored")
             }
             return true

@@ -9,8 +9,9 @@ struct ScriptScreen: View {
     @AppStorage("script") private var script = ""
     @AppStorage("useIsland") private var useIsland = false
     @AppStorage("preferPhoneMic") private var preferPhone = false
-    @AppStorage("cameraLinkEnabled") private var cameraStream = false
-    @AppStorage("recordHere") private var recordHere = false
+    @AppStorage("promptSource") private var source = PromptSource.microphone
+    private var cameraStream: Bool { source == .blackmagic }
+    private var recordHere: Bool { source == .recorder }
     @State private var showSetup = false
     @State private var showAudio = false
     @StateObject private var take = Take()
@@ -57,8 +58,8 @@ struct ScriptScreen: View {
                 if !editing {
                     HStack {
                         Menu {
-                            Button("Microphone") { recordHere = false; cameraStream = false; take.clearMessage() }
-                            Button("Record in Lensline") { recordHere = true; cameraStream = false; take.clearMessage() }
+                            Button("Microphone") { source = .microphone; take.clearMessage() }
+                            Button("Record in Lensline") { source = .recorder; take.clearMessage() }
                             Button("Blackmagic link…") { showSetup = true }
                         } label: {
                             Label(recordHere ? "Record in Lensline" : cameraStream ? "Blackmagic link" : "Microphone",
@@ -142,15 +143,17 @@ struct ScriptScreen: View {
                     .tint(accent).frame(minHeight: 44)
             }
             if idle && take.resumableText == script {
-                Button("Resume from last word") {
-                    take.start(script, useIsland: useIsland, preferPhone: preferPhone, cameraStream: cameraStream, recordHere: recordHere, resume: true)
+                Button(recordHere ? "Record from last word" : "Resume from last word") {
+                    take.start(script, source: source, useIsland: useIsland, preferPhone: preferPhone, resume: true)
                 }
                 .tint(accent)
                 .frame(minHeight: 44)
             }
             Button {
                 editing = false
-                if idle { take.start(script, useIsland: useIsland, preferPhone: preferPhone, cameraStream: cameraStream, recordHere: recordHere) } else { take.stop() }
+                if idle {
+                    take.start(script, source: source, useIsland: useIsland, preferPhone: preferPhone)
+                } else { take.stop() }
             } label: {
                 Label(idle ? (recordHere ? "Record" : "Start") : take.phase == .saving ? "Saving…" : "Stop",
                       systemImage: idle ? (recordHere ? "record.circle" : useIsland && !cameraStream ? "waveform" : "pip.enter") : "stop.fill")
@@ -166,7 +169,7 @@ struct ScriptScreen: View {
         .padding(.horizontal, 20)
         .background(Color(red: 0.056, green: 0.064, blue: 0.072).ignoresSafeArea())
         .preferredColorScheme(.dark)
-        .sheet(isPresented: $showSetup) { BlackmagicSetup { recordHere = false; cameraStream = true; take.clearMessage() } }
+        .sheet(isPresented: $showSetup) { BlackmagicSetup { source = .blackmagic; take.clearMessage() } }
         .sheet(isPresented: $showAudio) {
             NavigationStack {
                 List {
