@@ -9,6 +9,7 @@ final class IslandSession {
     private var writer: Task<Void, Never>?
     private var pending: PromptCue?
     private var last: PromptCue?
+    var isActive: Bool { finish != nil }
 
     func start(_ cue: PromptCue, dismissed: @escaping () -> Void) -> Bool {
         guard #available(iOS 16.2, *), ActivityAuthorizationInfo().areActivitiesEnabled else { return false }

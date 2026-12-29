@@ -13,9 +13,24 @@ private final class AudioHeartbeat: @unchecked Sendable {
     private let lock = NSLock()
     private var last = ProcessInfo.processInfo.systemUptime
 
-    func receivedBuffer() {
-        lock.withLock { last = ProcessInfo.processInfo.systemUptime }
+    private var current: SFSpeechAudioBufferRecognitionRequest?
+    private var received = false
+
+    func replace(_ request: SFSpeechAudioBufferRecognitionRequest?) {
+        lock.withLock { current = request }
     }
+
+    func append(_ buffer: AVAudioPCMBuffer) {
+        guard buffer.frameLength > 0 else { return }
+        let request = lock.withLock {
+            received = true
+            last = ProcessInfo.processInfo.systemUptime
+            return current
+        }
+        request?.append(buffer)
+    }
+
+    var hasAudio: Bool { lock.withLock { received } }
 
     var stalled: Bool {
         lock.withLock { ProcessInfo.processInfo.systemUptime - last > 3 }
@@ -32,11 +47,16 @@ final class SpeechInput {
     private let session = AVAudioSession.sharedInstance()
     private var task: SFSpeechRecognitionTask?
     private var tapInstalled = false
-    private var sessionActive = false
+    private var monitoring = false
+    private var recovery = InputRecovery()
+    var systemInterrupted: Bool { recovery.blocked }
+    private var engineObserver: NSObjectProtocol?
+    private var startedAt = 0.0
+    private var available = false
     private var generation = UUID()
     private var sessionID = UUID()
     private var lastStart = Date.distantPast
-    private(set) var interrupted = false
+    private var waiting = false
     private var observers: [NSObjectProtocol] = []
     var onTranscript: ((String) -> Void)?
     var onNewUtterance: (() -> Void)?
@@ -60,22 +80,49 @@ final class SpeechInput {
     }
 
     func start() throws {
-        guard !sessionActive else { return }
+        guard !monitoring else { return }
         // Don't select a preferred input, change the sample rate, or override the output route.
-        try session.setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers, .allowBluetoothHFP])
+        try session.setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers])
         try session.setActive(true)
-        sessionActive = true
+        monitoring = true
         observeAudio()
-        try startRecognition()
+        try startEngine()
     }
 
-    private func startRecognition() throws {
-        guard let recognizer, recognizer.isAvailable, recognizer.supportsOnDeviceRecognition else {
-            throw PromptError("On-device speech recognition is unavailable.")
+    private func startEngine() throws {
+        guard session.isInputAvailable, !session.currentRoute.inputs.isEmpty else {
+            throw PromptError("Mic unavailable")
         }
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
         guard format.sampleRate > 0, format.channelCount > 0 else { throw PromptError("Mic unavailable") }
+        let pulse = AudioHeartbeat()
+        heartbeat = pulse
+        try startRecognition(pulse)
+        engineObserver = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange,
+                                                                object: engine, queue: nil) { [weak self] _ in
+            // Never dismantle an engine synchronously on its notification thread.
+            Task { @MainActor in
+                guard let self, self.heartbeat === pulse, !self.engine.isRunning else { return }
+                self.hold()
+            }
+        }
+        input.installTap(onBus: 0, bufferSize: 1024, format: nil) { buffer, _ in
+            pulse.append(buffer)
+        }
+        tapInstalled = true
+        engine.prepare()
+        try engine.start()
+        startedAt = ProcessInfo.processInfo.systemUptime
+        waiting = false
+    }
+
+    // Speech tasks can finish while the hardware is still healthy. Rotate the
+    // request in place so we don't release and reacquire the mic in the background.
+    private func startRecognition(_ pulse: AudioHeartbeat) throws {
+        guard let recognizer, recognizer.isAvailable, recognizer.supportsOnDeviceRecognition else {
+            throw PromptError("On-device speech recognition is unavailable.")
+        }
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.requiresOnDeviceRecognition = true
         request.shouldReportPartialResults = true
@@ -91,83 +138,106 @@ final class SpeechInput {
                 guard let self, self.generation == id else { return }
                 if let words { self.onTranscript?(words) }
                 guard self.generation == id, final || error != nil else { return }
-                let wasRunning = self.engine.isRunning
-                let canRenew = wasRunning && Date().timeIntervalSince(self.lastStart) > 2
-                self.endRecognition()
-                if canRenew {
-                    do { try self.startRecognition(); return } catch {}
+                if self.engine.isRunning, Date().timeIntervalSince(self.lastStart) > 2 {
+                    self.generation = UUID()
+                    self.task?.cancel()
+                    do { try self.startRecognition(pulse); return } catch {}
                 }
                 self.hold()
             }
         }
-        let pulse = AudioHeartbeat()
-        heartbeat = pulse
-        input.installTap(onBus: 0, bufferSize: 1024, format: nil) { buffer, _ in
-            pulse.receivedBuffer()
-            request.append(buffer)
-        }
-        tapInstalled = true
-        engine.prepare()
-        try engine.start()
-        interrupted = false
-        onAvailability?(true)
+        pulse.replace(request)
     }
 
     private func observeAudio() {
         let center = NotificationCenter.default
         let id = sessionID
-        observers.append(center.addObserver(forName: AVAudioSession.interruptionNotification, object: session,
-                                            queue: .main) { [weak self] note in
-            let value = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
-            let options = note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
-            Task { @MainActor in
-                guard let self, self.sessionActive, self.sessionID == id else { return }
-                if value == AVAudioSession.InterruptionType.began.rawValue { self.hold() }
+        func observe(_ name: Notification.Name, _ handle: @escaping @MainActor (SpeechInput, Notification) -> Void) {
+            observers.append(center.addObserver(forName: name, object: session, queue: .main) { [weak self] note in
+                Task { @MainActor in
+                    guard let self, self.monitoring, self.sessionID == id else { return }
+                    handle(self, note)
+                }
+            })
+        }
+        if #available(iOS 27, *) {
+            observe(AVAudioSession.didBecomeInactiveNotification) { input, note in
+                let context = note.userInfo?[AVAudioSession.deactivationContextKey] as? AVAudioSession.DeactivationContext
+                if context?.source != .app { input.interruptionBegan() }
+            }
+            observe(AVAudioSession.resumptionRecommendationNotification) { input, note in
+                let context = note.userInfo?[AVAudioSession.resumptionContextKey] as? AVAudioSession.ResumptionContext
+                if context?.recommendation == .shouldResume { input.resumeIfInterrupted() }
+            }
+        } else {
+            observe(AVAudioSession.interruptionNotification) { input, note in
+                let value = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+                let options = note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
+                if value == AVAudioSession.InterruptionType.began.rawValue { input.interruptionBegan() }
                 else if value == AVAudioSession.InterruptionType.ended.rawValue,
                         AVAudioSession.InterruptionOptions(rawValue: options).contains(.shouldResume) {
-                    self.resumeIfInterrupted()
+                    input.resumeIfInterrupted()
                 }
             }
-        })
-        observers.append(center.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine,
-                                            queue: .main) { [weak self] _ in
-            Task { @MainActor in
-                guard let self, self.sessionActive, self.sessionID == id, !self.engine.isRunning else { return }
-                self.hold()
-            }
-        })
-        observers.append(center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil,
-                                            queue: .main) { [weak self] _ in
-            Task { @MainActor in
-                guard let self, self.sessionID == id else { return }
-                self.hold()
-            }
-        })
+        }
+        observe(AVAudioSession.routeChangeNotification) { input, _ in
+            if !input.waiting && !input.engine.isRunning { input.hold() }
+        }
+        observe(AVAudioSession.mediaServicesWereResetNotification) { input, _ in
+            input.interruptionBegan()
+        }
+    }
+
+    private func interruptionBegan() {
+        guard !recovery.blocked else { return }
+        recovery.interruptionBegan()
+        hold()
     }
 
     func checkInput() {
-        if heartbeat?.stalled == true { hold() }
+        guard monitoring else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        if waiting {
+            if recovery.retryDue(at: now) { restart() }
+        } else if heartbeat?.stalled == true || !engine.isRunning {
+            hold()
+        } else if heartbeat?.hasAudio == true {
+            if !available { available = true; onAvailability?(true) }
+            if now - startedAt > 4 { recovery = InputRecovery() }
+        }
     }
 
     private func hold() {
-        guard sessionActive else { return }
+        guard monitoring else { return }
         endRecognition()
-        interrupted = true
+        waiting = true
+        recovery.schedule(at: ProcessInfo.processInfo.systemUptime)
+        available = false
         onAvailability?(false)
     }
 
     func resumeIfInterrupted() {
-        guard sessionActive, interrupted else { return }
+        guard monitoring, waiting else { return }
+        recovery = InputRecovery()
+        restart()
+    }
+
+    private func restart() {
         do {
+            engine = AVAudioEngine()
+            try session.setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers])
             try session.setActive(true)
-            try startRecognition()
+            try startEngine()
         } catch { hold() }
     }
 
     private func endRecognition() {
         generation = UUID()
+        if let engineObserver { NotificationCenter.default.removeObserver(engineObserver) }
+        engineObserver = nil
+        heartbeat?.replace(nil)
         heartbeat = nil
-        engine.stop()
+        if engine.isRunning { engine.stop() }
         if tapInstalled {
             engine.inputNode.removeTap(onBus: 0)
             tapInstalled = false
@@ -181,9 +251,11 @@ final class SpeechInput {
         observers.forEach(NotificationCenter.default.removeObserver)
         observers.removeAll()
         endRecognition()
-        interrupted = false
-        if sessionActive {
-            sessionActive = false
+        waiting = false
+        available = false
+        recovery = InputRecovery()
+        if monitoring {
+            monitoring = false
             try? session.setActive(false, options: .notifyOthersOnDeactivation)
             engine = AVAudioEngine()
         }

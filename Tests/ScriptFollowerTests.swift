@@ -135,4 +135,68 @@ extension ScriptFollowerTests {
         #expect(cue.remaining.hasSuffix("…"))
         #expect(try JSONDecoder().decode(PromptCue.self, from: bytes) == cue)
     }
+
+    @Test func routeChangeRetriesAreDelayedAndBounded() {
+        var recovery = InputRecovery()
+        recovery.schedule(at: 0)
+        recovery.schedule(at: 0.3)
+        #expect(recovery.retryDue(at: 0.31) == false)
+        #expect(recovery.retryDue(at: 0.4) == true)
+        #expect(recovery.retryDue(at: 1) == false)
+        recovery.schedule(at: 1)
+        #expect(recovery.retryDue(at: 2) == true)
+        recovery.schedule(at: 2)
+        #expect(recovery.retryDue(at: 4) == true)
+        recovery.schedule(at: 4)
+        #expect(recovery.retryDue(at: 60) == false)
+    }
+
+    @Test func cameraInterruptionCancelsPendingRetry() {
+        var recovery = InputRecovery()
+        recovery.schedule(at: 1)
+        recovery.interruptionBegan()
+        recovery.schedule(at: 2)
+        #expect(recovery.deadline == nil)
+        #expect(recovery.retryDue(at: 30) == false)
+    }
+
+    @Test func interruptedCueKeepsBothLinesAndResumes() {
+        var script = ScriptFollower("Hello there.\nOne more line.")
+        script.follow("hello there")
+        let cue = script.cue(status: "Mic unavailable").compactPayload
+        #expect(cue.micInterrupted)
+        #expect(cue.line == "Hello there.")
+        #expect(cue.nextWord == "One")
+        #expect(cue.secondLine == "One more line.")
+        script.beginUtterance()
+        script.follow("one more")
+        #expect(script.cue().spoken == "One more ")
+        #expect(!script.cue().micInterrupted)
+    }
+
+    @Test func timedPiPAdvancesByPrintedWordAndStopsAtEnd() {
+        var script = ScriptFollower("Go-go.\nGo-go.\nNext")
+        script.advancePrintedWord()
+        #expect(script.cue().nextWord == "Go-go.")
+        #expect(script.position == 2)
+        script.advancePrintedWord()
+        #expect(script.cue().nextWord == "Next")
+        script.advancePrintedWord()
+        script.advancePrintedWord()
+        #expect(script.finished)
+    }
+
+    @Test func clockHonorsCountdownAndPauseWithoutSkipping() {
+        var clock = PromptClock(wordsPerMinute: 120)
+        for i in 0...10 {
+            let advanced = clock.tick(at: Double(i)/2)
+            #expect(!advanced)
+        }
+        #expect(clock.leadIn == 0)
+        #expect(clock.tick(at: 5.5) == true)
+        clock.resetTick()
+        #expect(clock.tick(at: 50) == false)
+        #expect(clock.tick(at: 50.25) == false)
+        #expect(clock.tick(at: 50.5) == true)
+    }
 }

@@ -13,6 +13,8 @@ struct PromptCue: Codable, Hashable {
     }
     var line: String { spoken + remaining }
     var atBreak: Bool { remaining.isEmpty && !preview.isEmpty }
+    var micInterrupted: Bool { status == "Mic unavailable" }
+    var secondLine: String { micInterrupted && !preview.isEmpty ? preview : status ?? preview }
 
     // Leave room for JSON escaping and long pasted tokens within ActivityKit's 4 KB budget.
     var compactPayload: Self {

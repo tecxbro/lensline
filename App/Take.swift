@@ -7,6 +7,10 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
     enum Phase { case idle, preparing, island, floating }
     @Published private(set) var phase: Phase = .idle
     @Published private(set) var message: String?
+    @Published private(set) var resumableText: String?
+    private var sourceText = ""
+    private var clock: PromptClock?
+    private var playbackOnly = false
     let display = PromptDisplay()
     private let speech = SpeechInput()
     private let island = IslandSession()
@@ -23,9 +27,12 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
         IslandSession.clearOrphans()
     }
 
-    func start(_ text: String, useIsland: Bool) {
+    func start(_ text: String, useIsland: Bool, timedSpeed: Int? = nil, resume: Bool = false) {
         guard phase == .idle else { return }
-        script = ScriptFollower(text)
+        if !resume || resumableText != text { script = ScriptFollower(text) }
+        sourceText = text
+        resumableText = nil
+        clock = useIsland ? nil : timedSpeed.map { PromptClock(wordsPerMinute: $0) }
         guard !script.isEmpty else { message = "Enter a script with a few words."; return }
         phase = .preparing
         message = nil
@@ -37,28 +44,41 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
             if old != self.script.position { self.render() }
         }
         speech.onAvailability = { [weak self] available in
-            self?.busy = !available
-            self?.render()
+            guard let self, self.phase != .idle, self.clock == nil, !self.paused else { return }
+            self.busy = !available
+            if !available && self.phase == .floating && self.speech.systemInterrupted {
+                try? self.enablePlayback()
+            } else if available {
+                self.playbackOnly = false
+            }
+            self.message = available ? nil : "Mic interrupted. Your place is saved."
+            self.render()
         }
 
         startup = Task { [weak self] in
             guard let self else { return }
             do {
-                try await self.speech.authorize()
+                if self.clock == nil {
+                    try await self.speech.authorize()
+                    try Task.checkCancellation()
+                    try self.speech.start()
+                } else {
+                    try self.enablePlayback()
+                }
                 try Task.checkCancellation()
-                try self.speech.start()
-                try Task.checkCancellation()
-                let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
+                self.render()
+                let timer = Timer(timeInterval: self.clock == nil ? 0.4 : 0.1, repeats: true) { [weak self] _ in
                     Task { @MainActor in
                         guard let self, self.phase != .idle else { return }
-                        self.speech.checkInput()
-                        if !self.display.enqueue() { self.stop("Couldn’t display the script.") }
+                        self.tick()
                     }
                 }
                 self.frames = timer
                 RunLoop.main.add(timer, forMode: .common)
                 if useIsland {
-                    if self.island.start(self.currentCue, dismissed: { [weak self] in self?.stop() }) {
+                    if self.island.start(self.currentCue, dismissed: { [weak self] in
+                        self?.stop("Live Activity ended.", savePlace: true)
+                    }) {
                         self.phase = .island
                         return
                     }
@@ -66,19 +86,44 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
                 }
                 try await self.openPiP()
             } catch {
-                if !Task.isCancelled { self.stop(error.localizedDescription) }
+                if !Task.isCancelled { self.stop(error.localizedDescription, savePlace: true) }
             }
         }
     }
 
+    private func enablePlayback() throws {
+        let session = AVAudioSession.sharedInstance()
+        try session.setCategory(.playback, mode: .moviePlayback, options: [.mixWithOthers])
+        try session.setActive(true)
+        playbackOnly = true
+    }
+
+    private func tick() {
+        if clock == nil {
+            speech.checkInput()
+        } else if phase == .floating, !paused, !script.finished {
+            let countdown = clock?.leadIn.rounded(.up)
+            if clock?.tick(at: ProcessInfo.processInfo.systemUptime) == true {
+                script.advancePrintedWord()
+                render()
+                return
+            } else if countdown != clock?.leadIn.rounded(.up) {
+                render()
+                return
+            }
+        }
+        // The camera may briefly flush the display layer. Never end a Live
+        // Activity because a separate inline video preview missed a frame.
+        if phase != .island, !display.enqueue() { render() }
+    }
+
     func switchToPiP() {
         guard phase == .island else { return }
-        island.stop()
         phase = .preparing
         startup = Task { [weak self] in
             guard let self else { return }
             do { try await self.openPiP() }
-            catch { if !Task.isCancelled { self.stop(error.localizedDescription) } }
+            catch { if !Task.isCancelled { self.pipFailed(error.localizedDescription) } }
         }
     }
 
@@ -104,10 +149,11 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
         self.openingWindow = true
         pip.startPictureInPicture()
         try await Task.sleep(nanoseconds: 6_000_000_000)
-        if self.phase == .preparing { self.stop("The floating window didn’t open. Try again.") }
+        if self.phase == .preparing { self.pipFailed("The floating window didn’t open. Try again.") }
     }
 
-    func stop(_ reason: String? = nil) {
+    func stop(_ reason: String? = nil, savePlace: Bool = false) {
+        resumableText = savePlace && script.position > 0 && !script.finished ? sourceText : nil
         island.stop()
         startup?.cancel()
         startup = nil
@@ -119,6 +165,11 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
         pip?.stopPictureInPicture()
         pip?.contentSource = nil
         speech.stop()
+        if playbackOnly {
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            playbackOnly = false
+        }
+        clock = nil
         display.clear()
         phase = .idle
         message = reason
@@ -132,13 +183,16 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
     }
 
     func enteredBackground() {
-        if phase == .preparing && !openingWindow { stop() }
+        if phase == .preparing && !openingWindow && controller == nil {
+            stop("Wait for the prompt to open before switching apps.", savePlace: true)
+        }
     }
 
     private var currentCue: PromptCue {
         let status: String?
         if busy { status = "Mic unavailable" }
         else if paused { status = "Paused" }
+        else if let clock, clock.leadIn > 0 { status = "Starting in \(Int(ceil(clock.leadIn)))…" }
         else if script.finished { status = "End of script" }
         else { status = nil }
         return script.cue(status: status)
@@ -147,25 +201,37 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
     private func render() {
         let cue = currentCue
         island.update(cue)
-        guard display.draw(cue),
-              display.enqueue() else {
-            stop("Couldn’t display the script.")
-            return
+        if display.draw(cue) { _ = display.enqueue() }
+    }
+
+    private func pipFailed(_ error: String) {
+        if island.isActive {
+            startup?.cancel()
+            controller?.delegate = nil
+            controller?.stopPictureInPicture()
+            controller?.contentSource = nil
+            controller = nil
+            openingWindow = false
+            phase = .island
+            message = error
+        } else {
+            stop(error, savePlace: true)
         }
     }
 
     func pictureInPictureControllerDidStartPictureInPicture(_ pip: AVPictureInPictureController) {
         guard pip === controller else { return }
+        island.stop()
         phase = .floating
     }
 
     func pictureInPictureControllerDidStopPictureInPicture(_ pip: AVPictureInPictureController) {
-        if pip === controller { stop() }
+        if pip === controller { pipFailed("Picture in Picture closed.") }
     }
 
     func pictureInPictureController(_ pip: AVPictureInPictureController,
                                     failedToStartPictureInPictureWithError error: Error) {
-        if pip === controller { stop(error.localizedDescription) }
+        if pip === controller { pipFailed(error.localizedDescription) }
     }
 
     func pictureInPictureController(_ pip: AVPictureInPictureController,
@@ -182,11 +248,23 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
     func pictureInPictureController(_ pip: AVPictureInPictureController, setPlaying playing: Bool) {
         guard pip === controller, paused == playing else { return }
         paused = !playing
-        if playing {
-            do { try speech.start() } catch { speech.stop(); busy = true }
+        if clock != nil {
+            clock?.resetTick()
+        } else if playing {
+            do {
+                try speech.start()
+                playbackOnly = false
+                busy = false
+            } catch {
+                speech.stop()
+                try? enablePlayback()
+                busy = true
+            }
         } else {
             speech.stop()
+            try? enablePlayback()
             busy = false
+            message = nil
         }
         render()
         pip.invalidatePlaybackState()

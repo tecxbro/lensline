@@ -26,10 +26,9 @@ struct PromptWidget: Widget {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(coloredLine(cue))
                             .font(.system(size: 21, weight: .semibold))
-                        if let status = cue.status {
-                            Text(status).font(.subheadline).foregroundStyle(.yellow)
-                        } else {
-                            Text(cue.preview)
+                        HStack(spacing: 5) {
+                            if cue.micInterrupted { Image(systemName: "mic.slash.fill").foregroundStyle(.yellow) }
+                            Text(cue.secondLine)
                                 .font(.system(size: 18, weight: .medium))
                                 .foregroundStyle(cue.atBreak ? Color.white : .gray)
                         }
@@ -40,25 +39,26 @@ struct PromptWidget: Widget {
                     .padding(.bottom, 5)
                 }
             } compactLeading: {
-                if cue.status == "Mic unavailable" {
-                    Image(systemName: "mic.slash.fill").foregroundStyle(.yellow)
-                } else if cue.lastWord.isEmpty {
-                    Image(systemName: "waveform").foregroundStyle(green)
+                if cue.lastWord.isEmpty {
+                    Image(systemName: cue.micInterrupted ? "mic.slash.fill" : "waveform")
+                        .foregroundStyle(cue.micInterrupted ? Color.yellow : green)
                 } else {
                     word(cue.lastWord, color: green)
                 }
             } compactTrailing: {
-                if cue.status == "Mic unavailable" {
-                    word("Mic off", color: .yellow)
-                } else if cue.nextWord.isEmpty {
+                if cue.nextWord.isEmpty {
                     Image(systemName: "checkmark").foregroundStyle(green)
                 } else {
-                    word(cue.nextWord, color: .white)
+                    word(cue.nextWord, color: cue.micInterrupted ? .yellow : .white)
                 }
             } minimal: {
-                Image(systemName: cue.status == "Mic unavailable" ? "mic.slash.fill" :
-                      (cue.nextWord.isEmpty ? "checkmark" : "waveform"))
-                    .foregroundStyle(cue.status == "Mic unavailable" ? Color.yellow : green)
+                if cue.nextWord.isEmpty {
+                    Image(systemName: "checkmark").foregroundStyle(green)
+                } else {
+                    Text(cue.nextWord).font(.caption2.bold()).lineLimit(1).minimumScaleFactor(0.65)
+                        .foregroundStyle(cue.micInterrupted ? Color.yellow : .white)
+                        .frame(maxWidth: 36)
+                }
             }
         }
     }

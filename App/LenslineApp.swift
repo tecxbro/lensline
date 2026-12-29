@@ -8,12 +8,15 @@ struct LenslineApp: App {
 struct ScriptScreen: View {
     @AppStorage("script") private var script = ""
     @AppStorage("useIsland") private var useIsland = true
+    @AppStorage("timedPiP") private var timedPiP = false
+    @AppStorage("promptSpeed") private var speed = 140
     @StateObject private var take = Take()
     @Environment(\.scenePhase) private var scenePhase
     @FocusState private var editing: Bool
 
     private let accent = Color(red: 0.66, green: 0.98, blue: 0.69)
     private var idle: Bool { take.phase == .idle }
+    private var timedSpeed: Int? { !useIsland && timedPiP ? speed : nil }
     private var empty: Bool { script.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
@@ -50,6 +53,17 @@ struct ScriptScreen: View {
                     }
                     .pickerStyle(.segmented)
                     .padding(.top, 10)
+                    if !useIsland {
+                        Picker("Scrolling", selection: $timedPiP) {
+                            Text("Follow voice").tag(false)
+                            Text("Timed · No mic").tag(true)
+                        }
+                        .pickerStyle(.segmented)
+                        if timedPiP {
+                            Stepper("\(speed) wpm · 5s countdown", value: $speed, in: 60...240, step: 10)
+                                .font(.subheadline)
+                        }
+                    }
                 }
             } else {
                 VStack(spacing: 14) {
@@ -74,9 +88,16 @@ struct ScriptScreen: View {
             if let message = take.message {
                 Text(message).font(.callout).foregroundStyle(.secondary).padding(.vertical, 8)
             }
+            if idle && take.resumableText == script {
+                Button("Resume from last word") {
+                    take.start(script, useIsland: useIsland, timedSpeed: timedSpeed, resume: true)
+                }
+                .tint(accent)
+                .frame(minHeight: 44)
+            }
             Button {
                 editing = false
-                if idle { take.start(script, useIsland: useIsland) } else { take.stop() }
+                if idle { take.start(script, useIsland: useIsland, timedSpeed: timedSpeed) } else { take.stop() }
             } label: {
                 Label(idle ? "Start prompt" : "Stop",
                       systemImage: idle ? (useIsland ? "waveform" : "pip.enter") : "stop.fill")

@@ -61,7 +61,7 @@ final class PromptDisplay {
         drawLine(cue.line, y: 30, size: 54, weight: .semibold, color: .white,
                  highlight: NSRange(location: 0, length: cue.spoken.utf16.count))
         let previewColor = cue.atBreak ? UIColor.white : UIColor(white: 0.65, alpha: 1)
-        drawLine(cue.status ?? cue.preview, y: 120, size: 44, weight: .medium,
+        drawLine(cue.secondLine, y: 120, size: 44, weight: .medium,
                  color: cue.status == nil ? previewColor : .systemYellow)
         lastFrame = buffer
         return true

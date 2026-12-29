@@ -75,6 +75,15 @@ struct ScriptFollower {
         previousTranscript = []
     }
 
+    mutating func advancePrintedWord() {
+        guard position < words.count else { return }
+        let row = phraseForWord[position]
+        let range = wordRanges[position]
+        repeat { position += 1 }
+        while position < words.count && phraseForWord[position] == row && wordRanges[position] == range
+        beginUtterance()
+    }
+
     mutating func follow(_ transcript: String) {
         let incoming = Self.tokens(transcript)
         guard incoming != previousTranscript else { return }
@@ -113,5 +122,58 @@ struct ScriptFollower {
             .replacingOccurrences(of: "’", with: "")
             .replacingOccurrences(of: "'", with: "")
         return normalized.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
+    }
+}
+
+/// A route reconfiguration can stop the engine without interrupting the session.
+/// Only retry those transient failures. A system interruption takes precedence.
+struct InputRecovery {
+    private(set) var blocked = false
+    private(set) var deadline: TimeInterval?
+    private var attempts = 0
+
+    mutating func interruptionBegan() {
+        blocked = true
+        deadline = nil
+    }
+
+    mutating func schedule(at now: TimeInterval) {
+        guard !blocked, deadline == nil, attempts < 3 else { return }
+        deadline = now + [0.35, 0.8, 1.6][attempts]
+    }
+
+    mutating func retryDue(at now: TimeInterval) -> Bool {
+        guard !blocked, let deadline, now >= deadline else { return false }
+        self.deadline = nil
+        attempts += 1
+        return true
+    }
+}
+
+/// Only used when the user explicitly selects microphone-free PiP.
+struct PromptClock {
+    let wordsPerMinute: Int
+    var leadIn: TimeInterval = 5
+    private var elapsed: TimeInterval = 0
+    private var last: TimeInterval?
+
+    init(wordsPerMinute: Int) { self.wordsPerMinute = min(240, max(60, wordsPerMinute)) }
+
+    mutating func resetTick() { last = nil }
+
+    mutating func tick(at now: TimeInterval) -> Bool {
+        defer { last = now }
+        guard let last else { return false }
+        // Never fast-forward through the script after suspension or a pause.
+        let delta = max(0, min(now - last, 0.5))
+        if leadIn > 0 {
+            leadIn = max(0, leadIn - delta)
+            return false
+        }
+        elapsed += delta
+        let interval = 60 / Double(wordsPerMinute)
+        guard elapsed >= interval else { return false }
+        elapsed -= interval
+        return true
     }
 }
