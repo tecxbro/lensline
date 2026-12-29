@@ -31,7 +31,7 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
 
     private func log(_ event: String) {
         let seconds = Int(ProcessInfo.processInfo.systemUptime - startedAt)
-        if events.count >= 24 { events.removeFirst() }
+        if events.count >= 80 { events.removeFirst() }
         events.append("+\(seconds)s  \(event)")
     }
     let display = PromptDisplay()
@@ -49,6 +49,8 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
         super.init()
         IslandSession.clearOrphans()
     }
+
+    func clearMessage() { message = nil }
 
     func start(_ text: String, useIsland: Bool, preferPhone: Bool, cameraStream: Bool, resume: Bool = false) {
         guard phase == .idle else { return }
@@ -71,6 +73,7 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
         speech.onStreamStatus = { [weak self] status in
             guard let self, self.streamStatus != status else { return }
             self.streamStatus = status
+            self.message = status
             self.render()
         }
         speech.onStreamFailure = { [weak self] message in self?.stop(message, savePlace: true) }
@@ -178,6 +181,7 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
             let ready = display.readyForPiP && pip.isPictureInPicturePossible
                 && UIApplication.shared.applicationState == .active
             if !openingWindow && gate.shouldRequest(ready: ready, at: ProcessInfo.processInfo.systemUptime) {
+                log("PiP start requested")
                 pip.startPictureInPicture()
             }
             try await Task.sleep(nanoseconds: 50_000_000)
@@ -220,6 +224,7 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
         summarizeBackgroundAudio()
         if background && phase != .idle { log("Returned to Lensline") }
         background = false
+        speech.setBackground(false)
         if phase == .floating || phase == .island { speech.resumeIfInterrupted() }
     }
 
@@ -229,6 +234,7 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
         leftAt = ProcessInfo.processInfo.systemUptime
         advancedInBackground = false
         log("Left Lensline")
+        if phase == .floating { speech.setBackground(true) }
         if phase == .preparing && !openingWindow && controller == nil {
             stop("Wait for the prompt to open before switching apps.", savePlace: true)
         }
@@ -251,6 +257,7 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
     }
 
     private func pipFailed(_ error: String) {
+        log(error)
         if island.isActive {
             startup?.cancel()
             controller?.delegate = nil
@@ -266,13 +273,14 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
     }
 
     func pictureInPictureControllerWillStartPictureInPicture(_ pip: AVPictureInPictureController) {
-        if pip === controller { openingWindow = true }
+        if pip === controller { log("PiP opening"); openingWindow = true }
     }
 
     func pictureInPictureControllerDidStartPictureInPicture(_ pip: AVPictureInPictureController) {
         guard pip === controller, phase == .preparing else { return }
         island.stop()
         log("PiP started")
+        if background { speech.setBackground(true) }
         phase = .floating
     }
 
@@ -284,7 +292,10 @@ final class Take: NSObject, ObservableObject, @preconcurrency AVPictureInPicture
 
     func pictureInPictureController(_ pip: AVPictureInPictureController,
                                     failedToStartPictureInPictureWithError error: Error) {
-        if pip === controller { pipFailed(error.localizedDescription) }
+        if pip === controller {
+            log("PiP failed (\((error as NSError).code))")
+            pipFailed(error.localizedDescription)
+        }
     }
 
     func pictureInPictureController(_ pip: AVPictureInPictureController,

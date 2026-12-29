@@ -1,10 +1,8 @@
 import SwiftUI
-import UniformTypeIdentifiers
 
 /// Matches Blackmagic Camera's custom streaming XML schema. Never substitute
 /// a LAN address or a remote service when an on-phone connection fails.
-struct BlackmagicPreset: FileDocument {
-    static let readableContentTypes: [UTType] = [.xml]
+enum BlackmagicPreset {
     static let xml = """
     <?xml version="1.0" encoding="UTF-8"?>
     <streaming>
@@ -25,55 +23,32 @@ struct BlackmagicPreset: FileDocument {
       </service>
     </streaming>
     """
-    init() {}
-    init(configuration: ReadConfiguration) throws {
-        throw CocoaError(.fileReadUnsupportedScheme)
-    }
-    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
-        FileWrapper(regularFileWithContents: Data(Self.xml.utf8))
-    }
 }
 
 struct BlackmagicSetup: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var exporting = false
-    @State private var feedback: String?
+    let enable: () -> Void
 
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    Text("Blackmagic records the take. Lensline listens to its local stream in Picture in Picture without opening the mic.")
-                    Button { exporting = true } label: {
-                        Label("Save Lensline preset", systemImage: "square.and.arrow.down")
-                    }
-                    if let feedback { Text(feedback).font(.footnote) }
-                } header: { Text("One-time setup") }
-                Section {
-                    Text("1. Save the XML file under On My iPhone.")
-                    Text("2. In Blackmagic Camera, open Settings → Live Stream → Platform → Import Stream Settings. Pick the XML file.")
-                    Text("3. Select Lensline Local and leave Live Stream off until the prompt is open.")
-                } header: { Text("Import in Blackmagic") }
-                Section {
-                    Text("Start the prompt in Lensline. Wait for the floating window, then return to Blackmagic.")
-                    Text("Check that Lensline Local is selected before turning on Live Stream. Other platforms can broadcast publicly.")
-                    Text("When the waiting message clears, speak a line and tap Record for the take. Stop recording and turn Live Stream off before closing Lensline.")
-                } header: { Text("Each take") }
-                Section {
-                    Text("Experimental. This preset targets only this iPhone. Lensline discards video and processes speech on device. If audio stops, the script holds its place.")
-                    Link("SRT 1.5.7 · source and MPL 2.0 license", destination: URL(string: "https://github.com/Haivision/srt/tree/v1.5.7")!)
-                } header: { Text("About this mode") }
+                Section("Before your first take") {
+                    Text("In Blackmagic Camera, turn on Settings → Network Access → HTTP Server. Allow Control and Monitor. Only use a trusted network. Other devices may be able to control your camera.")
+                    Text("Leave Live Stream off. Lensline uses the camera’s control API to add and select Lensline Local SRT and start a stream to this iPhone. Keep other controllers disconnected and don’t change the destination.")
+                }
+                Section("Test with a short clip") {
+                    Text("Tap Start in Lensline, then open Blackmagic. Wait for your words to turn green. Check camera format, mic and meters before tapping Record.")
+                    Text("After recording, keep Blackmagic open until the prompt says Take complete. Check Live Stream is off before switching apps. Turn off HTTP Server when finished.")
+                }
+                Section("Experimental") {
+                    Text("This requires Blackmagic’s server to accept connections on this phone. Streaming can change camera settings. If interrupted, verify the selected destination and stop Live Stream manually.")
+                    Link("SRT 1.5.7 · MPL 2.0", destination: URL(string: "https://github.com/Haivision/srt/tree/v1.5.7")!)
+                }
+                Button("Use Blackmagic link") { enable(); dismiss() }
             }
-            .navigationTitle("Blackmagic setup")
+            .navigationTitle("Blackmagic link")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Done") { dismiss() } }
-        }
-        .fileExporter(isPresented: $exporting, document: BlackmagicPreset(), contentType: .xml,
-                      defaultFilename: "Lensline Local") { result in
-            switch result {
-            case .success: feedback = "Preset saved. Import it once in Blackmagic Camera."
-            case .failure(let error): feedback = error.localizedDescription
-            }
+            .toolbar { Button("Cancel") { dismiss() } }
         }
     }
 }

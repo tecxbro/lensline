@@ -20,6 +20,7 @@
 		8825E51FF4B65D6BED9E9208 /* PromptCue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A551844375D7447317D0533 /* PromptCue.swift */; };
 		8CD0286808CA621BEB79A5AB /* PromptDisplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D4DA2052F4A39C99C4DEAC6 /* PromptDisplay.swift */; };
 		8F03D00B61041468D83FA7A3 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 86286451AF32F9B0A3E2043C /* PrivacyInfo.xcprivacy */; };
+		69F6053D54924014B9167126 /* CameraControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2160B082E15E40F5B073D7BD /* CameraControl.swift */; };
 		931049235DBD5141085D183E /* CameraStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = E436D3F3CA8D9BD6681DFB6A /* CameraStream.swift */; };
 		94558C099CA20452DC3A5478 /* CameraStreamTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBB1014659A38E3615337448 /* CameraStreamTests.swift */; };
 		9E801A1A7032A467687CAD56 /* libc++.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = 0CEA3085C8D2F5F5FD381373 /* libc++.tbd */; };
@@ -91,6 +92,7 @@
 		D446FB59FD1D0FC5A9721716 /* CSRT.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = CSRT.xcframework; path = Vendor/CSRT.xcframework; sourceTree = "<group>"; };
 		DC16F8781A5FCD7377B87CBE /* ScriptFollower.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScriptFollower.swift; sourceTree = "<group>"; };
 		E120FBDB0DD2AD2C2BF3EF0E /* SpeechInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechInput.swift; sourceTree = "<group>"; };
+		2160B082E15E40F5B073D7BD /* CameraControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraControl.swift; sourceTree = "<group>"; };
 		E436D3F3CA8D9BD6681DFB6A /* CameraStream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraStream.swift; sourceTree = "<group>"; };
 		EC0E24A078C24EBEFF76C92E /* LenslineApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LenslineApp.swift; sourceTree = "<group>"; };
 		FBB1014659A38E3615337448 /* CameraStreamTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraStreamTests.swift; sourceTree = "<group>"; };
@@ -142,6 +144,7 @@
 				7F194FE6F5C52F35971E65D3 /* Assets.xcassets */,
 				8BEB6D08CABDEA40603192E4 /* BlackmagicSetup.swift */,
 				73DE6917D605D7DB626BE23E /* CameraAudioDecoder.swift */,
+				2160B082E15E40F5B073D7BD /* CameraControl.swift */,
 				E436D3F3CA8D9BD6681DFB6A /* CameraStream.swift */,
 				9316CD2879CD706534581806 /* Info.plist */,
 				00D27B2C5353FC8D7BB1F007 /* IslandSession.swift */,
@@ -326,6 +329,7 @@
 			files = (
 				705BA105FA54ED53F742E836 /* BlackmagicSetup.swift in Sources */,
 				A27E3EE628385C57BAB14DCD /* CameraAudioDecoder.swift in Sources */,
+				69F6053D54924014B9167126 /* CameraControl.swift in Sources */,
 				931049235DBD5141085D183E /* CameraStream.swift in Sources */,
 				25FE58C5C4915A7139DDC7EB /* IslandSession.swift in Sources */,
 				D715E07CBCAF34C974CFDFFD /* LenslineApp.swift in Sources */,
@@ -399,7 +403,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = 7296JZ5BZ4;
 				ENABLE_NS_ASSERTIONS = NO;
@@ -533,7 +537,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 7;
+				CURRENT_PROJECT_VERSION = 8;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = 7296JZ5BZ4;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;

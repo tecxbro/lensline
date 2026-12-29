@@ -7,9 +7,9 @@ struct LenslineApp: App {
 
 struct ScriptScreen: View {
     @AppStorage("script") private var script = ""
-    @AppStorage("useIsland") private var useIsland = true
+    @AppStorage("useIsland") private var useIsland = false
     @AppStorage("preferPhoneMic") private var preferPhone = false
-    @AppStorage("blackmagicInput") private var cameraStream = true
+    @AppStorage("cameraLinkEnabled") private var cameraStream = false
     @State private var showSetup = false
     @State private var showAudio = false
     @StateObject private var take = Take()
@@ -54,17 +54,30 @@ struct ScriptScreen: View {
             if idle {
                 editor
                 if !editing {
-                    Picker("Audio source", selection: $cameraStream) {
-                        Text("Blackmagic").tag(true)
-                        Text("Microphone").tag(false)
+                    HStack {
+                        Menu {
+                            Button("Microphone") { cameraStream = false }
+                            Button("Blackmagic link…") { showSetup = true }
+                        } label: {
+                            Label(cameraStream ? "Blackmagic link" : "Microphone",
+                                  systemImage: cameraStream ? "link" : "mic")
+                            Image(systemName: "chevron.up.chevron.down").font(.caption)
+                        }
+                        Spacer()
+                        if cameraStream {
+                            Button("Setup") { showSetup = true }
+                        } else {
+                            Picker("Display", selection: $useIsland) {
+                                Text("Picture in Picture").tag(false)
+                                Text("Dynamic Island").tag(true)
+                            }
+                            .labelsHidden()
+                        }
                     }
-                    .pickerStyle(.segmented)
+                    .tint(accent).frame(minHeight: 44)
                     if cameraStream {
-                        Button { showSetup = true } label: {
-                            Label("Set up Blackmagic on this iPhone", systemImage: "slider.horizontal.3")
-                                .font(.subheadline.weight(.medium))
-                                .frame(maxWidth: .infinity, minHeight: 46)
-                        }.tint(accent)
+                        Text("Experimental · Starts a local stream when you open Blackmagic.")
+                            .font(.footnote).foregroundStyle(.secondary)
                     } else {
                         HStack {
                             Text("Lensline mic")
@@ -79,12 +92,6 @@ struct ScriptScreen: View {
                             Text("This requests the iPhone mic and may change audio routing. Check the input in Blackmagic before recording.")
                                 .font(.footnote).foregroundStyle(.secondary)
                         }
-                        Picker("Display", selection: $useIsland) {
-                            Text("Dynamic Island").tag(true)
-                            Text("Picture in Picture").tag(false)
-                        }
-                        .pickerStyle(.segmented)
-                        .padding(.top, 10)
                     }
                 }
             } else {
@@ -104,8 +111,8 @@ struct ScriptScreen: View {
                             .tint(accent)
                     } else {
                         Text(take.phase == .preparing ? "Starting…" : cameraStream
-                             ? "In Blackmagic, select Lensline Local before turning on Live Stream."
-                             : "Open your camera app to record.")
+                             ? "Check the format and mic. Record only after speech highlights."
+                             : "Another app may interrupt the mic. Use Blackmagic link for camera audio.")
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -127,7 +134,7 @@ struct ScriptScreen: View {
                 editing = false
                 if idle { take.start(script, useIsland: useIsland, preferPhone: preferPhone, cameraStream: cameraStream) } else { take.stop() }
             } label: {
-                Label(idle ? "Start prompt" : "Stop",
+                Label(idle ? "Start" : "Stop",
                       systemImage: idle ? (useIsland && !cameraStream ? "waveform" : "pip.enter") : "stop.fill")
                     .font(.headline)
                     .frame(maxWidth: .infinity, minHeight: 56)
@@ -141,7 +148,7 @@ struct ScriptScreen: View {
         .padding(.horizontal, 20)
         .background(Color(red: 0.056, green: 0.064, blue: 0.072).ignoresSafeArea())
         .preferredColorScheme(.dark)
-        .sheet(isPresented: $showSetup) { BlackmagicSetup() }
+        .sheet(isPresented: $showSetup) { BlackmagicSetup { cameraStream = true; take.clearMessage() } }
         .sheet(isPresented: $showAudio) {
             NavigationStack {
                 List {
@@ -155,7 +162,14 @@ struct ScriptScreen: View {
                 }
                 .navigationTitle("Audio details")
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar { Button("Done") { showAudio = false } }
+                .toolbar {
+                    ToolbarItem(placement: .navigationBarLeading) {
+                        ShareLink(item: take.events.joined(separator: "\n"))
+                    }
+                    ToolbarItem(placement: .navigationBarTrailing) {
+                        Button("Done") { showAudio = false }
+                    }
+                }
             }
         }
         .onChange(of: scenePhase) { phase in

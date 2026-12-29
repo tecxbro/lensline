@@ -65,6 +65,11 @@ final class SpeechInput {
     private var monitoring = false
     private var camera: CameraStream?
     private var cameraTask: Task<Void, Never>?
+    private var bridge: Task<Void, Never>?
+    private var listening = false
+    private var connected = false
+    private var background = false
+    private var allowStreamAudio = false
     private var cameraRate: Double = 0
     private var cameraRetryAt = 0.0
     var onStreamStatus: ((String?) -> Void)?
@@ -112,26 +117,31 @@ final class SpeechInput {
     // PiP video only. Never try to take the mic if streaming is interrupted.
     func startCameraStream() throws {
         guard !monitoring else { return }
-        try session.setCategory(.playback, mode: .moviePlayback, options: [.mixWithOthers])
-        try session.setActive(true)
+        guard bridge == nil else { throw PromptError("Finishing previous take. Try again in a moment.") }
+        try configure(.playback, mode: .moviePlayback)
         monitoring = true
         previousSignal = nil
         cameraRetryAt = 0
         let stream = CameraStream()
         camera = stream
-        onStreamStatus?("Waiting for Blackmagic")
+        onStreamStatus?("Open Blackmagic Camera")
+        observeAudio()
         cameraTask = Task { [weak self] in
             for await event in stream.events() {
                 guard let self, self.camera === stream, !Task.isCancelled else { return }
                 switch event {
                 case .listening:
                     self.onEvent?("Listening on iPhone loopback")
+                    self.listening = true
+                    self.beginHandoffIfReady()
                 case .connected:
-                    self.onEvent?("Blackmagic connected")
+                    self.connected = true
+                    self.onEvent?("Local stream connected")
                     self.resetStream("Waiting for audio")
                 case .disconnected:
+                    self.connected = false
                     self.onEvent?("Stream disconnected")
-                    self.resetStream("Waiting for Blackmagic")
+                    self.resetStream("Stream disconnected")
                 case .invalidAudio:
                     self.onEvent?("AAC decoding failed")
                     self.resetStream("Check audio format")
@@ -140,9 +150,89 @@ final class SpeechInput {
                     self.onStreamFailure?(message)
                     return
                 case .samples(let pcm):
-                    if !self.paused { self.acceptCameraAudio(pcm) }
+                    if self.allowStreamAudio && !self.paused { self.acceptCameraAudio(pcm) }
                 }
             }
+        }
+    }
+
+    func setBackground(_ value: Bool) {
+        background = value
+        if value { beginHandoffIfReady() }
+        else if bridge != nil { bridge?.cancel() }
+    }
+
+    private func beginHandoffIfReady() {
+        guard background, listening, let camera, bridge == nil else { return }
+        let id = sessionID
+        let control = CameraControl { [weak self] event in
+            if self?.sessionID == id { self?.onEvent?(event) }
+        }
+        bridge = Task { [weak self] in
+            guard let self else { return }
+            var status = "Take complete"
+            do {
+                self.onStreamStatus?("Connecting to camera…")
+                for attempt in 0..<20 {
+                    try Task.checkCancellation()
+                    do { try await control.connect(); break }
+                    catch let error as URLError where [.cannotConnectToHost, .timedOut, .networkConnectionLost].contains(error.code) && attempt < 19 {
+                        try await Task.sleep(nanoseconds: 600_000_000)
+                    }
+                }
+                try Task.checkCancellation()
+                self.onEvent?("Camera control connected")
+                try await control.start()
+                try Task.checkCancellation()
+                self.allowStreamAudio = true
+                self.onStreamStatus?(self.connected ? "Waiting for audio" : "Starting stream…")
+                var recorded = false
+                var failures = 0
+                for tick in 1...Int.max {
+                    try await Task.sleep(nanoseconds: 750_000_000)
+                    if tick == 16 && self.cameraRate == 0 && !self.paused && !recorded {
+                        throw PromptError("No camera audio")
+                    }
+                    do {
+                        let recording = try await control.isRecording()
+                        try Task.checkCancellation()
+                        failures = 0
+                        if recording && !recorded { self.onEvent?("Camera reports recording") }
+                        if recorded && !recording {
+                            self.onEvent?("Camera reports recording ended")
+                            break
+                        }
+                        recorded = recording
+                    } catch {
+                        failures += 1
+                        // A dropped control connection must not kill a working feed.
+                        if failures == 3 { self.onEvent?("Camera control lost") }
+                        if failures >= 3 && self.cameraRate == 0 && !self.paused { throw error }
+                    }
+                }
+            } catch {
+                if Task.isCancelled { status = "Camera link ended" }
+                else if let issue = error as? PromptError { status = issue.message }
+                else if let issue = error as? CameraHTTPError { status = "Camera HTTP \(issue.status)" }
+                else if error is URLError { status = "Check HTTP Server" }
+                else { status = "Camera API unavailable" }
+                if self.sessionID == id {
+                    let ns = error as NSError
+                    self.onEvent?("\(status) (\(ns.domain) \(ns.code))")
+                }
+            }
+            if self.camera === camera {
+                self.allowStreamAudio = false
+                self.resetStream(status)
+                camera.stop()
+            }
+            let clean = await Task { await control.finish() }.value
+            if self.sessionID == id {
+                let result = clean ? status : "Check Live Stream"
+                self.onEvent?(clean ? "Camera link closed" : "Verify Live Stream is off and check platform")
+                self.onStreamStatus?(result)
+            }
+            self.bridge = nil
         }
     }
 
@@ -211,9 +301,20 @@ final class SpeechInput {
     }
 
     private func activate() throws {
-        try session.setCategory(.playAndRecord, mode: .default, options: [.mixWithOthers])
-        try session.setActive(true)
+        try configure(.playAndRecord, mode: .default)
         recovery.activated()
+    }
+
+    private func configure(_ category: AVAudioSession.Category, mode: AVAudioSession.Mode) throws {
+        do {
+            try session.setCategory(category, mode: mode, options: [.mixWithOthers])
+            try session.setActive(true)
+            onEvent?("Active · \(category.rawValue) · \(Int(session.sampleRate)) Hz")
+        } catch {
+            let ns = error as NSError
+            onEvent?("Activation failed (\(ns.domain) \(ns.code))")
+            throw error
+        }
     }
 
     private func reportRoute() {
@@ -281,6 +382,7 @@ final class SpeechInput {
         let id = UUID()
         generation = id
         lastStart = Date()
+        onEvent?("On-device speech started")
         onNewUtterance?()
         task = recognizer.recognitionTask(with: request) { [weak self] result, error in
             let words = result?.bestTranscription.formattedString
@@ -288,6 +390,7 @@ final class SpeechInput {
             Task { @MainActor in
                 guard let self, self.generation == id else { return }
                 if let words { self.onTranscript?(words) }
+                if final { self.onEvent?("Speech final") }
                 guard self.generation == id, final || error != nil else { return }
                 if let error = error as NSError? { self.onEvent?("Speech error (\(error.domain) \(error.code))") }
                 if self.camera != nil {
@@ -345,7 +448,10 @@ final class SpeechInput {
                 }
             }
         }
-        observe(AVAudioSession.routeChangeNotification) { input, _ in
+        observe(AVAudioSession.routeChangeNotification) { input, note in
+            let reason = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt ?? 0
+            input.onEvent?("Route changed (\(reason)) · \(Int(input.session.sampleRate)) Hz")
+            guard input.camera == nil else { return }
             let previous = input.lastPort
             input.reportRoute()
             guard !input.starting, !input.paused else { return }
@@ -369,7 +475,7 @@ final class SpeechInput {
         guard !recovery.blocked else { return }
         recovery.interruptionBegan()
         let event = reason.map { "iOS interruption (\($0))" } ?? "iOS deactivated audio"
-        if paused || starting { onEvent?(event) } else { hold(event) }
+        if paused || starting || camera != nil { onEvent?(event) } else { hold(event) }
     }
 
     func checkInput() {
@@ -383,7 +489,7 @@ final class SpeechInput {
         }
         let now = ProcessInfo.processInfo.systemUptime
         if waiting {
-            if recovery.retryDue(at: now) { restart() }
+            if !background && recovery.retryDue(at: now) { restart() }
         } else if heartbeat?.stalled == true || !engine.isRunning {
             hold(engine.isRunning ? "Audio buffers stopped" : "Engine stopped")
         } else if heartbeat?.hasAudio == true {
@@ -412,7 +518,7 @@ final class SpeechInput {
         guard monitoring, paused != value else { return }
         paused = value
         if camera != nil {
-            resetStream("Waiting for audio")
+            if allowStreamAudio { resetStream(connected ? "Waiting for audio" : "Stream disconnected") }
             return
         }
         if paused {
@@ -433,6 +539,7 @@ final class SpeechInput {
     }
 
     private func restart() {
+        guard !background else { onAvailability?(false); return }
         guard !recovery.blocked else { return }
         do {
             engine = AVAudioEngine()
@@ -462,6 +569,11 @@ final class SpeechInput {
 
     func stop() {
         sessionID = UUID()
+        bridge?.cancel()
+        background = false
+        listening = false
+        connected = false
+        allowStreamAudio = false
         camera?.stop()
         cameraTask?.cancel()
         cameraTask = nil
@@ -477,7 +589,8 @@ final class SpeechInput {
         lastPort = nil
         if monitoring {
             monitoring = false
-            try? session.setActive(false, options: .notifyOthersOnDeactivation)
+            do { try session.setActive(false, options: .notifyOthersOnDeactivation) }
+            catch { onEvent?("Deactivation failed (\((error as NSError).code))") }
             engine = AVAudioEngine()
         }
     }
